@@ -43,6 +43,33 @@ def changes(previous, candidate):
                 yield f'{title} · {label}    {display(old.get(key))} → {display(new.get(key))}'
 
 
+def trace_notice(report):
+    review = report['trace_review']
+    if review['limited']:
+        return '近似检查超出预算，未比对。 / Similarity check skipped for size.'
+    if review['matches']:
+        return (f"跨集合近似 {review['matches']} 对，请核对来源。 / "
+                "Similar traces across splits. Check sources.")
+    return ''
+
+
+def trace_lines(review):
+    yield '近似记录提示 / Similarity screen · trace-v1'
+    if review['limited']:
+        yield '未比较任何序列，请人工核对。 / No comparisons. Review sources manually.'
+    else:
+        yield (f"符合条件的序列 Eligible {review['eligible']} / {review['sequences']} · "
+               f"等长跨集合对 Pairs {review['pairs']} · 同时序已比 Compared {review['compared']} · "
+               f"近似 Near {review['matches']}")
+    yield '比较对齐后整段输入，至少 12 行、无缺失和间断、等长、相对时刻相差不超过 1 微秒。'
+    yield 'Whole aligned inputs only. At least 12 rows, complete, continuous, equal length, relative times within 1 µs.'
+    yield '每列最大差不超过两段较小极差的 0.1%，至少一处不同。常量列须相同。'
+    yield 'Each maximum difference ≤ 0.1% of the smaller column range. Constants must match. Exact copies excluded.'
+    yield '重复工况也会相似。对照原始记录核对人员、实验和导出批次。如属同一来源，请统一分组再预览。'
+    yield 'Similar conditions can match. Check subjects, experiments and export batches. Group shared sources together.'
+    yield '提示不认定身份，不删样本。可能漏掉局部复制或变速记录。 / No identity inference or deletion. Partial or retimed copies can be missed.'
+
+
 def checklist(project, c, report):
     check(report['config_sha256']==identity(c) and c['dataset']==project.dataset_id,
           '设置已更改，请重新核对。','Settings changed. Review again.')
@@ -106,7 +133,8 @@ def checklist(project, c, report):
     lines.extend([f"每窗 {plan['window']} 行，每次移动 {plan['stride']} 行 / Rows per window and stride",
                   f"训练 / 验证 / 测试窗口 Train / Val / Test    {counts['train']} / {counts['validation']} / {counts['test']}",
                   '先分组再取窗。重叠窗口不增加独立组数。 / Split first. Overlap adds no independent groups.',
-                  '仅比对完整相同的输入窗口，仍要核对人员身份。 / Exact windows only. Verify grouping independently.',
+                  '完全相同的跨集合窗口会拦截预览。 / Exact windows across splits block confirmation.',
+                  '', *trace_lines(report['trace_review']),
                   '', '4   训练会怎样进行？ / What will training do?',
                   f"模型 Model {display(c['model'])} · 设备 Device {display(c['device'])} · 种子 Seed {c['seed']}",
                   f"最多 {c['epochs']} 轮，每轮遍历训练窗口。 / Up to {c['epochs']} passes over training windows.",
@@ -118,6 +146,9 @@ def checklist(project, c, report):
                   else '不做标准化。 / No standardization.',
                   '最终测试留到模型选定后。 / Reserve the test set until model selection.',
                   '', '配置 / Config SHA-256   '+report['config_sha256']])
+    notice = trace_notice(report)
+    if notice:
+        lines[0:0] = [notice, '']
     if plan['issues']:
         lines[0:0] = [WINDOW_HINTS[code] for code in plan['issues']]+['']
     return '\n'.join(lines)+'\n'

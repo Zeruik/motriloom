@@ -11,7 +11,7 @@ from .project import Project
 from .core_local import install,imported,review_clocks,site,NOTICE,CPU_NOTE
 from .core_local import DRAFT_FILE, check_current, current_config, has_draft, restore_draft, save_review
 from .report import saved_report
-from .checklist import WINDOW_HINTS, checklist, export_text
+from .checklist import WINDOW_HINTS, checklist, export_text, trace_notice
 from .core_local import inspect_project
 from .control import TEXT,phase,recovery_text
 
@@ -462,7 +462,7 @@ class Studio:
         ttk.Button(tools,text='确认并预览 / Confirm',command=finish,style='Accent.TButton',
                    state='disabled' if issues else 'normal').pack(side='right')
         win.update_idletasks()
-        self.status.set(WINDOW_HINTS[issues[0]] if issues else
+        self.status.set(WINDOW_HINTS[issues[0]] if issues else trace_notice(r) or
                         '请核对目标、输入单位和分组，再确认预览。 / Check the target, units and groups before confirming.')
         win.grab_set()
         area.focus_set()
@@ -495,7 +495,9 @@ class Studio:
             return
         late=r['visibility']['late']
         unknown=r['visibility']['unknown']
-        self.audit.configure(text=f"主表 / 视觉 Primary / Visual · 迟到 Late {late['primary']} / {late['secondary']} · 未知 Unknown {unknown['primary']} / {unknown['secondary']}\n"
+        notice=trace_notice(r)
+        self.audit.configure(text=(notice+'\n' if notice else '')+
+                             f"主表 / 视觉 Primary / Visual · 迟到 Late {late['primary']} / {late['secondary']} · 未知 Unknown {unknown['primary']} / {unknown['secondary']}\n"
                              f"split-v1 · {c['group']} · {r['groups']} 独立组 / groups · 先分组再开窗。外部划分须逐组核对。\n"
                              f"窗口数 Train/Val/Test {totals} · 窗口 {c['window']} · 步长 {c['stride']} · {filename}")
         self.clear_report()

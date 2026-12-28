@@ -1,6 +1,6 @@
 """Read a completed run locally. No training extension, weight load or new evaluation."""
 import math
-from .common import Problem, check, identity, local_file, read_json
+from .common import Problem, check, hash_file, identity, local_file, read_json
 
 
 def require(value):
@@ -52,6 +52,29 @@ def forecast(metrics):
     return f'MAE {mae:.5g}   ·   RMSE {rmse:.5g}'
 
 
+MAX_WEIGHT_BYTES = 50_000_000
+
+
+def weight_status(run):
+    """Compare only current file bytes and the local export digest. Never load weights."""
+    unavailable = '无法核对权重摘要，请检查导出文件。 / Weight hash unavailable. Check the export files.'
+    try:
+        weights = local_file(run, 'weights.safetensors')
+        if not weights.exists():
+            return '未找到导出权重，仅可查看历史结果。 / Weights missing. Historical results only.'
+        if not weights.is_file() or not 0 < weights.stat().st_size < MAX_WEIGHT_BYTES:
+            return unavailable
+        probe = read_json(local_file(run, 'probe.json'))
+        expected = probe['sha256']
+        if type(expected) is not str or len(expected) != 64 or any(c not in '0123456789abcdef' for c in expected):
+            return unavailable
+        if hash_file(weights) != expected:
+            return '权重与导出摘要不符。请停用此副本，核对原件。 / Weight hash mismatch. Check the original before use.'
+        return '权重与本地导出摘要一致。 / Weight hash matches the local export record.'
+    except (KeyError, TypeError, ValueError, OSError, OverflowError, RecursionError):
+        return unavailable
+
+
 def saved_report(project, run):
     """Return summary and details for the selected run, or None before first export."""
     def load(name):
@@ -91,19 +114,21 @@ def saved_report(project, run):
                        'RMSE · 均方根误差，对大误差更敏感。 / Root mean square error gives larger errors more weight.']
         synthetic = origin != 'unclassified'
         source = '合成示例 / Synthetic' if synthetic else '来源未核实 / Unverified source'
-        summary = [f'{source}   ·   留出测试 / Held-out test   ·   {total} 个窗口 / windows',
+        summary = [weight_status(run), f'{source}   ·   留出测试 / Held-out test   ·   {total} 个窗口 / windows',
+                   '本次只读历史结果，未运行推理。 / Saved results. No new inference.',
                    '模型 Model   '+model, '基线 Baseline   '+base, note,
                    '仅限离线观察，不能据此推断实机表现。 / Offline only. No field performance claims.']
         if local_file(run,'verification.json').exists():
             try:
                 error = score(load('verification')['max_abs_error'], math.inf)
                 summary.append(f'历史回读最大差 / Saved reload difference   {error:.6g}')
-                summary.append('只比较固定输入的输出。 / This checks reload consistency only.')
+                summary.append('历史误差只比较固定输入，未绑定当前权重。 / Historical probe error is not bound to the current weights.')
             except (KeyError, TypeError, ValueError, OSError, OverflowError, RecursionError):
                 summary.append('回读记录不可用 / Reload record unavailable')
         else:
             summary.append('未找到独立回读记录 / No saved reload check')
-        details.extend(['',f"可见时间未知 Unknown {count(data['unknown'])}   ·   迟到 Late {count(data['late'])}",
+        details.extend(['','摘要只核对权重与本地 probe.json，不能证明来源或评估结果。 / A local hash cannot authenticate the source or metrics.',
+                        f"可见时间未知 Unknown {count(data['unknown'])}   ·   迟到 Late {count(data['late'])}",
                         '报告来自本地记录，本次没有重新评估。 / Saved results only. No new evaluation.'])
         return '\n'.join(summary), '\n'.join(details)
     except (KeyError, TypeError, ValueError, OSError, OverflowError, RecursionError, IndexError) as exc:

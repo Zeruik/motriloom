@@ -97,6 +97,75 @@ def input_key(points):
     return sha256(values).digest()
 
 
+# Advisory only. Bound both the scan and cross-split work before comparing
+# any pairs, so that results never depend on which group was visited first.
+MIN_TRACE_ROWS = 12
+MAX_TRACE_GROUPS = 512
+MAX_TRACE_CELLS = 500_000
+MAX_PAIR_CELLS = 1_000_000
+TRACE_FRACTION = 0.001
+CLOCK_EPSILON = 1e-6
+
+
+def _trace_match(a, b, features):
+    """None for incompatible clocks, False for different or exactly equal inputs."""
+    if any(abs((x.time-a[0].time)-(y.time-b[0].time)) > CLOCK_EPSILON
+           for x, y in zip(a, b)):
+        return None
+    changed = False
+    for k in range(features):
+        lo = hi = a[0].inputs[k]
+        low = high = b[0].inputs[k]
+        delta = 0.
+        for x, y in zip(a, b):
+            u, v = x.inputs[k], y.inputs[k]
+            lo, hi = min(lo, u), max(hi, u)
+            low, high = min(low, v), max(high, v)
+            delta = max(delta, abs(u-v))
+        if delta > TRACE_FRACTION * min(hi-lo, high-low):
+            return False
+        changed |= delta > 0
+    return changed
+
+
+def review_traces(groups, parts, features):
+    """Local descriptive screen of aligned inputs, independent of windows and targets."""
+    from itertools import combinations, product
+    result = dict(rule='trace-v1', sequences=len(groups), eligible=0, pairs=0, compared=0,
+                  matches=0, limited=False, min_rows=MIN_TRACE_ROWS, fraction=TRACE_FRACTION,
+                  clock_seconds=CLOCK_EPSILON)
+    if len(groups) > MAX_TRACE_GROUPS or sum(map(len, groups.values()))*features > MAX_TRACE_CELLS:
+        return dict(result, limited=True, eligible=None)
+    buckets = {}
+    for key, seq in groups.items():
+        if len(seq) < MIN_TRACE_ROWS or seq[0].block != seq[-1].block:
+            continue
+        if any(None in p.inputs for p in seq):
+            continue
+        result['eligible'] += 1
+        buckets.setdefault(len(seq), {}).setdefault(parts[key], []).append(seq)
+
+    def jobs():
+        for rows, splits in buckets.items():
+            for left, right in combinations(splits.values(), 2):
+                yield rows, left, right
+
+    cost = 0
+    for rows, left, right in jobs():
+        pairs = len(left)*len(right)
+        result['pairs'] += pairs
+        cost += rows*features*pairs
+    if cost > MAX_PAIR_CELLS:
+        return dict(result, limited=True)
+    for _, left, right in jobs():
+        for a, b in product(left, right):
+            match = _trace_match(a, b, features)
+            if match is not None:
+                result['compared'] += 1
+                result['matches'] += int(match)
+    return result
+
+
 def review_windows(groups, parts, columns, c):
     """Count eligible windows without tensors, fitting, evaluation or held-out label names."""
     width, stride = c['window'], c['stride']
