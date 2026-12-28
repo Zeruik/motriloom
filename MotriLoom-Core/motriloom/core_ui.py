@@ -1,0 +1,344 @@
+"""Small local Tk interface. No web server, Qt, media decoder or ML import at startup."""
+from pathlib import Path
+import sys
+import subprocess
+import tempfile
+import tkinter as tk
+from tkinter import ttk,filedialog,messagebox
+from . import ROOT
+from .common import Problem,check,new_id,read_json
+from .project import Project
+from .core_local import install,imported,inspect_project,site,NOTICE,CPU_NOTE
+from .control import TEXT,phase
+
+NAVY='#102B45'
+MINT='#38CFA3'
+PAPER='#F5F8FA'
+
+
+def child(*args):
+    return [sys.executable,'-I','-S','-B',str(ROOT/'core.py'),*map(str,args)]
+
+
+def pick_folder(title):
+    path=filedialog.askdirectory(title=title,mustexist=True)
+    return Path(path) if path else None
+
+
+class Studio:
+    def __init__(self,root):
+        self.root=root
+        self.project=self.run=self.proc=None
+        self.config=None
+        self.buttons={}
+        self.fields={}
+        self.confirm=tk.BooleanVar(value=False)
+        self.status=tk.StringVar(value='选择合成示例或导入一份本地表格。 / Choose the sample or a local table.')
+        root.title('MotriLoom Core · 融训')
+        root.geometry('850x650')
+        root.minsize(600,460)
+        root.configure(bg=PAPER)
+        try:
+            self.icon=tk.PhotoImage(file=str(ROOT/'assets/motriloom.png')).subsample(10)
+            root.iconphoto(True,self.icon)
+        except tk.TclError:
+            self.icon=None
+        font='Microsoft YaHei UI' if sys.platform=='win32' else 'Sans'
+        style=ttk.Style()
+        style.theme_use('clam')
+        style.configure('.',font=(font,10),background=PAPER,foreground=NAVY)
+        style.configure('TButton',padding=(10,8),background='white',borderwidth=1)
+        style.configure('Accent.TButton',background=MINT,font=(font,10,'bold'))
+        style.map('TButton',background=[('active','#C8F4E7')])
+        style.configure('TNotebook.Tab',padding=(9,7))
+        style.map('TNotebook.Tab',background=[('selected',NAVY)],foreground=[('selected','white')])
+        header=tk.Frame(root,bg=NAVY)
+        header.pack(fill='x')
+        tk.Label(header,text='  MotriLoom   /   融训',image=self.icon,compound='left',
+                 bg=NAVY,fg='white',font=(font,16,'bold'),padx=19,pady=10).pack(side='left')
+        tk.Label(header,text='CORE    ·    本地离线   Offline',bg=NAVY,fg=MINT,padx=18,font=(font,10)).pack(side='right')
+        self.banner=ttk.Label(root,text='请仅使用已获授权的副本  /  Offline observations only',padding=(16,7))
+        self.banner.pack(fill='x')
+        self.tabs=ttk.Notebook(root)
+        self.tabs.pack(fill='both',expand=True,padx=14)
+        pages=[]
+        for title in ('1 导入 Import','2 检查 Review','3 任务 Task','4 训练 Train','5 导出 Export'):
+            page=ttk.Frame(self.tabs,padding=12)
+            self.tabs.add(page,text=title)
+            pages.append(page)
+        self.pages=pages
+        def label(parent,text):
+            w=ttk.Label(parent,text=text,wraplength=540,justify='left')
+            w.pack(anchor='w',pady=5)
+            return w
+        def button(parent,key,text,fn,main=False):
+            w=ttk.Button(parent,text=text,command=lambda:self.guard(fn),style='Accent.TButton' if main else 'TButton')
+            w.pack(fill='x',pady=3)
+            self.buttons[key]=w
+        p=pages[0]
+        label(p,'从一份虚构的双髋观测记录开始。无需摄像头、显卡或联网。\nStart with synthetic sensor and visual features.')
+        button(p,'demo','创建合成示例  /  Start a synthetic lesson',self.demo,True)
+        button(p,'import','导入 CSV、TSV 或 JSONL  /  Import a local table',self.load)
+        button(p,'open','继续项目  /  Reopen project',self.reopen)
+        button(p,'optional','视频、Qt 和 CPU 组件说明  /  Optional components',self.components)
+        p=pages[1]
+        grid=ttk.Frame(p)
+        grid.pack(fill='x')
+        for i,(key,title) in enumerate([('time','时间 Clock'),('time_unit','单位 Unit'),('person','人员 Person'),('session','会话 Session')]):
+            r,c=divmod(i,2)
+            ttk.Label(grid,text=title).grid(row=r,column=2*c,sticky='w',padx=4,pady=3)
+            widget=ttk.Combobox(grid,state='readonly',width=13)
+            widget.grid(row=r,column=2*c+1,sticky='ew',padx=4)
+            grid.columnconfigure(2*c+1,weight=1)
+            widget.bind('<<ComboboxSelected>>',lambda _:self.invalidate())
+            self.fields[key]=widget
+        self.preview=tk.Canvas(p,bg='white',highlightthickness=0,height=84)
+        self.preview.pack(fill='x',pady=5)
+        button(p,'inspect','核对时间与分组  /  Check clock and groups',self.inspect,True)
+        p=pages[2]
+        row=ttk.Frame(p)
+        row.pack(fill='x')
+        self.task=ttk.Combobox(row,state='readonly',values=('分类 / Classify','预测下次观测 / Forecast'),width=25)
+        self.task.current(0)
+        self.task.pack(side='left')
+        self.target=ttk.Combobox(row,state='readonly',width=20)
+        self.target.pack(side='right')
+        label(p,'选择输入列，右上角选择目标。分类输入不能含标签。 / Select inputs and a target.')
+        self.inputs=tk.Listbox(p,selectmode='multiple',exportselection=False,height=4,fg=NAVY,bg='white',
+                               selectbackground=NAVY,selectforeground='white',borderwidth=0)
+        self.inputs.pack(fill='both',expand=True)
+        self.accept=ttk.Checkbutton(p,text='已核对目标、分组和时间  /  Confirm labels, groups and clocks',variable=self.confirm)
+        self.accept.pack(anchor='w')
+        button(p,'review','预览划分  /  Preview group split',self.review,True)
+        p=pages[3]
+        self.extension=label(p,'')
+        button(p,'cpu','选择已核验的离线依赖文件夹  /  Add offline CPU wheels',self.cpu)
+        button(p,'train','开始或恢复线性基线  /  Start or resume baseline',self.train,True)
+        button(p,'pause','暂停或继续  /  Pause or continue',self.pause)
+        button(p,'stop','停止并保留检查点  /  Stop safely',self.stop)
+        p=pages[4]
+        label(p,'只有确认模型后再评估留出集。导出结果保存在项目的 runs 目录。\nEvaluate only after model selection. Results stay in the local run folder.')
+        button(p,'export','最终测试并导出  /  Evaluate and export',lambda:self.final('export'),True)
+        button(p,'verify','独立回读  /  Verify in a new process',lambda:self.final('verify'))
+        self.result=tk.Text(p,height=5,wrap='word',bg='white',fg=NAVY,relief='flat')
+        self.result.pack(fill='both',expand=True)
+        self.footer=tk.Label(root,textvariable=self.status,bg='#E3F4F0',fg=NAVY,
+                             anchor='w',justify='left',font=(font,10),padx=12,pady=7,wraplength=780)
+        self.footer.pack(fill='x',padx=14,pady=8)
+        self.footer.bind('<Configure>',lambda e:self.footer.configure(wraplength=max(200,e.width-30)))
+        self.task.bind('<<ComboboxSelected>>',lambda _:self.invalidate())
+        self.target.bind('<<ComboboxSelected>>',lambda _:self.invalidate())
+        self.inputs.bind('<<ListboxSelect>>',lambda _:self.invalidate())
+        root.protocol('WM_DELETE_WINDOW',self.close)
+        self.refresh()
+
+    def guard(self,fn):
+        try:
+            return fn()
+        except Exception as e:
+            self.status.set(str(e)[:350])
+            return None
+
+    def refresh(self):
+        ready=site().is_dir()
+        self.extension.configure(text='CPU 扩展已安装 / CPU extension installed' if ready else CPU_NOTE)
+        active=self.proc is not None
+        training=active and self.op=='train'
+        for key,b in self.buttons.items():
+            state=(training if key in ('pause','stop') else not active)
+            b.configure(state='normal' if state else 'disabled')
+        for i in range(5):
+            enabled=not active or i==self.tabs.index('current')
+            self.tabs.tab(i,state='normal' if enabled else 'disabled')
+
+    def invalidate(self):
+        self.confirm.set(False)
+        self.config=None
+        self.run=None
+
+    def demo(self):
+        parent=pick_folder('选择保存位置 / Save lesson')
+        if parent:self.show(Project.create(parent,new_id('Lesson'),True,media=False))
+
+    def load(self):
+        file=filedialog.askopenfilename(title='导入本地表格 / Import a table',
+            filetypes=[('Records','*.csv *.tsv *.jsonl *.ndjson'),('All files','*')])
+        if not file:return
+        if Path(file).suffix.lower() not in ('.csv','.tsv','.jsonl','.ndjson'):
+            self.status.set(NOTICE)
+            return
+        parent=pick_folder('选择项目位置 / Save project')
+        if parent:self.show(imported(parent,[file]))
+
+    def reopen(self):
+        f=filedialog.askopenfilename(filetypes=[('MotriLoom','*.motriloom')])
+        if f:self.show(Project(f))
+
+    def show(self,p):
+        check(not p.media and all(not n.lower().endswith('.xlsx') for n in p.tables),NOTICE,'Core accepts table-only projects.')
+        c=p.meta.get('config') or p.defaults()
+        m=c['primary']
+        tab=p.table(m['file'])
+        self.invalidate()
+        self.project=p
+        self.base=c
+        self.banner.configure(text=('合成教学 / SYNTHETIC' if p.synthetic else '来源未核实 / Unverified')+'    ·    '+p.path.name)
+        for key,w in self.fields.items():
+            w.configure(values=['','s','ms','µs','ns','ISO 8601'] if key=='time_unit' else ['']+tab.fields)
+            w.set(m[key])
+        self.task.current(int(c['task']=='forecast'))
+        self.target.configure(values=tab.fields)
+        self.target.set(c['target'])
+        self.inputs.delete(0,'end')
+        for f in tab.fields:
+            self.inputs.insert('end',f)
+            if f in m['features']:self.inputs.selection_set('end')
+        self.status.set(f"{tab.name}    ·    {len(tab.rows)} 条观测 / observations    ·    {len(tab.fields)} 列 / columns")
+        self.tabs.select(1)
+        self.draw(tab,m['features'])
+        if p.meta.get('latest'):
+            self.run=p.run()
+            self.config=c
+            state=phase(self.run,False)
+            self.tabs.select(4 if state=='finished' else 3)
+            self.status.set(TEXT[state])
+
+    def draw(self,tab,features):
+        self.preview.delete('all')
+        if not features:
+            self.preview.create_text(12,25,anchor='w',text='请在下一步选择输入列 / Select inputs in Task',fill=NAVY)
+            return
+        from .common import number
+        values=[number(r.get(features[0])) for r in tab.rows[:100]]
+        valid=[v for v in values if v is not None]
+        if not valid:return
+        lo,hi=min(valid),max(valid)
+        self.preview.create_text(10,11,anchor='w',text=features[0]+'   ·   first '+str(len(values)),fill=NAVY)
+        prev=None
+        for i,v in enumerate(values):
+            if v is None:
+                prev=None
+                continue
+            pt=(12+i*4.9,76-49*(v-lo)/(hi-lo or 1))
+            if prev:self.preview.create_line(*prev,*pt,width=2,fill='#078566')
+            prev=pt
+
+    def mapping(self):
+        check(self.project,'请先导入表格。','Import a table first.')
+        m={**self.base['primary'],**{k:w.get() for k,w in self.fields.items()}}
+        tab=self.project.table(m['file'])
+        q=tab.time_profile(m['time'],m['time_unit'],m['person'],m['session'])
+        check(q['hz'] and not q['invalid'] and not q['duplicates'],
+              '时间无效或组内重复，请改选时间列和单位。','Check clock, unit and duplicate times.')
+        check(m['person'] or m['session'],'请指定人员或会话列。','Choose a person or session column.')
+        return m,q
+
+    def inspect(self):
+        m,q=self.mapping()
+        self.status.set(f"{q['hz']} Hz   ·   {q['groups']} 组 / groups   ·   {q['gaps']} 处间断 / gaps")
+        self.tabs.select(2)
+
+    def review(self):
+        m,_=self.mapping()
+        check(self.confirm.get(),'请核对并勾选确认。','Confirm the field mapping.')
+        m['features']=[self.inputs.get(i) for i in self.inputs.curselection()]
+        c={**self.base,'primary':m,'target':self.target.get(),'task':['classification','forecast'][self.task.current()],
+           'group':'person' if m['person'] else 'session','confirmed':True,'model':'linear','device':'cpu'}
+        _,r=inspect_project(self.project,c)
+        self.config=c
+        self.run=None
+        s=r['split_sequences']
+        self.status.set(f"训练 / 验证 / 测试  {s['train']} / {s['validation']} / {s['test']} 条序列   ·   {r['matched']} 条视觉匹配   ·   缺失 {r['missing']}   ·   可见时间未知 {r['unknown_visibility']}，无法核验实时性")
+        self.tabs.select(3)
+
+    def components(self):
+        self.status.set(NOTICE+'  '+self.extension.cget('text'))
+
+    def cpu(self):
+        check(not site().exists(),'当前版本已有 CPU 扩展。','This version has its own CPU extension.')
+        folder=pick_folder('已核验的本地 CPU wheel 文件夹 / Verified offline wheels')
+        if folder:self.spawn('cpu',folder)
+
+    def train(self):
+        check(site().is_dir(),CPU_NOTE,'No model has been trained.')
+        check(self.config and self.project,'请先确认任务并预览划分。','Review the task first.')
+        if not self.run:self.run=self.project.new_run(self.config)
+        check(phase(self.run,False)!='finished','训练已完成，请查看导出。','Training complete.')
+        for name in ('stop','pause','phase.json'):(self.run/name).unlink(missing_ok=True)
+        self.spawn('train',self.run)
+
+    def pause(self):
+        f=self.run/'pause'
+        if f.exists():f.unlink()
+        else:f.touch()
+
+    def stop(self):
+        (self.run/'stop').touch()
+
+    def final(self,op):
+        check(self.run and phase(self.run,False)=='finished','请先完成训练。','Finish training first.')
+        check(site().is_dir(),CPU_NOTE,'Install the CPU extension.')
+        if op=='verify':check((self.run/'probe.json').exists(),'请先导出。','Export first.')
+        self.spawn(op,self.run)
+
+    def spawn(self,op,target):
+        self.op=op
+        self.errors=tempfile.TemporaryFile()
+        self.proc=subprocess.Popen(child(op,target),stdout=subprocess.DEVNULL,stderr=self.errors,
+            creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+        self.status.set('正在执行 / Working · '+op)
+        self.refresh()
+        self.root.after(200,self.tick)
+
+    def tick(self):
+        if self.proc.poll() is None:
+            if self.op=='train':
+                current=phase(self.run,True)
+                f=self.run/'state.json'
+                h=read_json(f)['history'] if f.exists() else []
+                text=TEXT[current]
+                if h:text+=f"   {len(h)}    loss {h[-1]['loss']:.4f}    validation {h[-1]['validation']:.4f}"
+                self.status.set(text)
+            self.root.after(250,self.tick)
+            return
+        self.errors.seek(0)
+        err=self.errors.read(64000).decode('utf8','replace')
+        self.errors.close()
+        code=self.proc.returncode
+        self.proc=None
+        self.refresh()
+        if code:
+            self.status.set('未完成 / Incomplete · '+err.strip()[-240:])
+        elif self.op=='cpu':self.status.set('已完成离线安装 / Installed locally')
+        elif self.op=='train':
+            state=phase(self.run,False)
+            self.status.set(TEXT[state])
+            if state=='finished':self.tabs.select(4)
+        else:
+            name='model-card.json' if self.op=='export' else 'verification.json'
+            self.result.delete('1.0','end')
+            self.result.insert('end',(self.run/name).read_text('utf8'))
+            self.status.set(str(self.run))
+
+    def close(self):
+        if self.proc:
+            if self.op=='train':self.stop()
+            self.status.set('正在安全结束，请稍候。 / Wait for the current operation to finish.')
+        else:self.root.destroy()
+
+
+def desktop(setup=False):
+    root=tk.Tk()
+    if setup:
+        root.withdraw()
+        folder=pick_folder('选择安装位置 / Choose an installation parent')
+        if folder:
+            try:
+                dest=install(folder)
+                messagebox.showinfo('MotriLoom Core','已安装 / Installed · '+str(dest)+'\n双击 MotriLoom.cmd 启动 / Run MotriLoom.cmd')
+            except Exception as exc:
+                messagebox.showerror('MotriLoom Core',str(exc))
+        root.destroy()
+        return
+    Studio(root)
+    root.mainloop()

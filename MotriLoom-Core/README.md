@@ -1,0 +1,37 @@
+# MotriLoom Core · 融训基础版
+
+**本机需要 Python 3.12 和 Tcl/Tk。** 这是只含源码和原创资源的轻量发行路径。安装包没有内置 Python。首次使用请让管理员确认本机有带 Tk 的官方 Python 3.12 和 Windows Python 启动器。普通用户无需编辑脚本、创建环境或输入命令。
+**Requires local Python 3.12 with Tcl/Tk.** This source-only edition does not include Python. On Windows, ask your administrator to provide Python 3.12 with Tk and the Python launcher. No manual package configuration is needed for import and review.
+
+## 本地开始 · Start locally
+
+1. 将整个 ZIP 解压到可写目录。Windows 双击 Setup.cmd，选安装父目录，再打开安装副本里的 MotriLoom.cmd。也可以直接从解压目录运行。Linux 有 Setup.sh 和 MotriLoom.sh 入口，尚未在 Linux 实机验证。
+   Extract the whole ZIP. Choose Setup.cmd, select the parent folder, then run MotriLoom.cmd in the new copy. You can also run directly after extraction. Linux shell launchers are unverified.
+2. 点击「创建合成示例」，将项目存放在应用目录以外。示例包含 12 个虚构分组的传感表和视觉特征表。没有采集人体数据，也没有视频文件。
+   Create a synthetic lesson outside the application folder. It contains 12 fictional groups, sensor measurements and visual features. It has no human data or video.
+3. 核对时间列 timestamp_ms、单位 ms、人员 subject 和会话 session。如时间列误选 terrain，请按提示改回。任务页确认标签和输入后，预览分组和缺失信息。可见时钟未知时不能据此证明实时性。
+   Check the clock, units and groups. In Task, confirm labels and inputs before reviewing the split. Unknown availability times prevent real-time claims.
+4. 导入自己的单张表时请选择 CSV、TSV 或扁平 JSONL，最多 12 MiB。需要至少三个独立分组。标签不能作为分类输入。数据只保留在本机项目目录，不执行数据文件。不要导入未获授权的记录。
+   Use a CSV, TSV or flat JSONL table up to 12 MiB with at least three independent groups. Never choose the classification target as an input. Only use authorized records.
+5. 如需回退，保留旧文件夹。更新会新建目录。卸载时先确认项目在其他位置，关闭程序后移除对应程序目录。不同版本的 CPU 扩展单独安装。
+   Upgrades use separate folders. Keep the old copy for rollback. Before removing an application directory, close the app and confirm projects live elsewhere.
+
+## 可选训练 · Optional training
+
+基础导入和检查仅依赖 Python 标准库。未安装扩展时不会显示虚构训练指标。训练页可选择已审核的本地 wheel 目录。仅支持匹配的 64 位 CPython 3.12 及 pip，按系统锁校验每个文件后在应用目录内隔离安装，不联网、不更改系统 Python。CPU 路径提供线性基线、检查点、最终留出评估及安全权重回读，须在目标设备另行验收。确认模型后再做最终评估。未提供 GPU、原始视频、Excel、Qt 或 ONNX 组件。
+Base review uses the standard library. No simulated progress is shown. For the optional CPU path, an administrator supplies a reviewed local wheel folder matching 64-bit CPython 3.12 and pip. Installation verifies locked hashes and writes only an isolated application subdirectory. CPU training and held-out evaluation require independent acceptance. No GPU, raw video, Excel, Qt or ONNX runtime is included.
+
+管理员可在单独的获准联网环境中检查 locks 目录的官方来源与哈希，并使用匹配平台的清单准备 wheel 目录。不要运行数据提供方附带的脚本。Windows 管理员示例命令如下。该命令仅供管理员手工准备，不会由程序自动执行。
+Administrators may review the exact URLs and hashes and prepare the wheel folder on an authorized networked machine. This Windows example is never run automatically.
+
+    py -3.12 -m pip download --no-deps --only-binary=:all: --require-hashes -r locks/win-core-cpu.txt -d wheels
+
+本版本仅用于离线教学和观察。不得将合成数据结果外推到救援、安全或人体控制。未连接设备，不能下发指令。
+Offline education only. No deployment, hardware connections or actuator instructions. Synthetic results do not establish field performance.
+
+Copyright © 2026 TechABJ · zeruik@qq.com
+
+## 0.1.1 · 离线检查 / Offline inspection
+
+管理员可用 `py -3.12 -I -S -B core.py inspect "项目目录"` 检查记录。重定向到文件的结果使用无 BOM 的 UTF-8 JSON。成功返回 0，项目错误返回 2，错误对象写入标准错误。旧版使用的 Python 字典文本已改为 JSON。此命令不会启动训练。
+Administrators can inspect a project without training. Redirected output uses UTF-8 JSON without a BOM. Exit 0 writes the report to stdout. Invalid project input returns 2 and writes an error object to stderr. Consumers of 0.1.0 dictionary text should switch to JSON.

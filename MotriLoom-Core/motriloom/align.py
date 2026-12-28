@@ -1,0 +1,264 @@
+"""Explicit roles, strict group boundaries and past-only joins on observation clocks."""
+from __future__ import annotations
+
+from heapq import heappush, heappop
+from collections import defaultdict
+from dataclasses import dataclass
+from statistics import median
+import math
+
+from .common import Problem, check, identity, missing, number
+from .demo import ORIGIN
+from .media import RGB
+from .registry import registry
+from .tables import stamp, unit_of
+
+
+@dataclass
+class Point:
+    time: float
+    group: tuple
+    sample: int
+    inputs: list
+    label: object
+    matched: int | None
+    age_ms: float | None
+    block: int = 0
+
+
+def key(row,mapping):
+    parts = []
+    for kind in ("person","session","experiment"):
+        field = mapping[kind]
+        v = row.get(field) if field else ""
+        check(not field or (not missing(v) and len(str(v))<=120),
+              "分组列有空值或过长的标识，请补正来源。", "Check blank or invalid group identifiers.")
+        parts.append(str(v).strip())
+    return tuple(parts)
+
+
+def verify_roles(source, mapping, config, secondary=False):
+    fields = set(source.fields)
+    roles = ("time","person","session","experiment")
+    required = [mapping[k] for k in roles if mapping[k]]
+    check(mapping["time"] in fields and mapping["time_unit"],
+          f"请选择 {source.name} 的时间列和单位。", f"Select the clock and unit for {source.name}.")
+    check(len(set(required))==len(required) and set(required)<=fields,
+          "时间、人员、会话和实验组应分别指定不同的列。", "Select distinct time and group columns.")
+    if secondary:
+        first = config["primary"]
+        check(all(bool(mapping[k])==bool(first[k]) for k in roles[1:]),
+              "两张表需要相同的分组维度，防止记录错配。", "Use matching grouping dimensions in both tables.")
+        check(mapping["file"]!=first["file"], "请选择另一张辅助表。", "Select a different secondary table.")
+        if mapping["media_file"]:
+            check(mapping["media_file"] in fields and (not mapping["frame_index"] or mapping["frame_index"] in fields),
+                  "请核对媒体名和帧号列。", "Check the media and frame columns.")
+            check(not set(RGB)&fields, "提取的帧特征与已有字段重名。", "Frame feature names already exist.")
+            required.extend([mapping["media_file"],mapping["frame_index"]])
+        check(mapping["features"] or mapping["media_file"], "请选辅助特征或关闭辅助表。",
+              "Choose additional features or disable the secondary table.")
+    else:
+        check(mapping[config["group"]], "请选择人员、会话或实验组标识。", "Choose an isolation key.")
+        check(config["target"] in fields and config["target"] not in required,
+              "请选择单独的观测目标或分类标签。", "Choose a separate observation target or classification label.")
+    if mapping.get("visible"):
+        check(mapping["visible"] in fields,"请核对可见时间。","Check visibility column.")
+        required.append(mapping["visible"])
+    inputs = set(mapping["features"])
+    check(inputs<=fields and not inputs.intersection(required), "输入不能包含时间或分组标识。",
+          "Remove clocks and group identifiers from the inputs.")
+    if config["task"]=="classification" or secondary:
+        check(config["target"] not in inputs, "标签不能同时作为输入。", "Remove the target from input features.")
+    for f in inputs:
+        check(source.stats()[f]["numeric"]>0, f"输入 {f} 没有有效数字。", f"Input {f} has no numeric values.")
+
+
+def index_rows(rows, mapping):
+    groups = defaultdict(list)
+    seen = set()
+    for i,row in enumerate(rows,1):
+        t = stamp(row.get(mapping["time"]),mapping["time_unit"])
+        check(t is not None and math.isfinite(t) and abs(t)<10**12,
+              f"第 {i} 条记录的时间无效。请改选时间列，检查单位或时区。",
+              f"Invalid time in record {i}. Choose the clock column and check its unit or timezone.")
+        group = key(row,mapping)
+        check((group,t) not in seen,
+              f"第 {i} 条记录出现组内重复时间。请修正时间列或增加会话标识。",
+              f"Duplicate time within a group at record {i}. Check the clock or add a session ID.")
+        seen.add((group,t))
+        groups[group].append((t,i,row))
+    for seq in groups.values():
+        seq.sort(key=lambda x:x[0])
+    return groups
+
+
+def split_groups(groups, level):
+    """Connected components keep a person together even when experiments span subjects."""
+    parent = {g:g for g in groups}
+    owners = {}
+    def find(g):
+        while parent[g]!=g:
+            parent[g]=parent[parent[g]]
+            g=parent[g]
+        return g
+    for g in groups:
+        person,session,experiment = g
+        ids = []
+        if person:
+            ids.append(("person",person))
+        if session:
+            ids.append(("session",person,session))
+        if level=="experiment":
+            ids.append(("experiment",experiment))
+        check(ids, "分组标识为空。","Missing isolation key.")
+        for uid in ids:
+            root = owners.setdefault(uid,g)
+            parent[find(g)] = find(root)
+    components = defaultdict(list)
+    for g in groups:
+        components[find(g)].append(g)
+    order = sorted(components,key=lambda root:identity(["split-v1",sorted(components[root])]))
+    n = len(order)
+    check(n>=3, f"只有 {n} 个独立分组。训练、验证和测试至少需要 3 个，请增加记录。",
+          f"Found {n} independent groups. Add records to reach at least three groups.")
+    nval = max(1,round(.2*n))
+    ntest = max(1,round(.2*n))
+    names = ["train"]*(n-nval-ntest)+["validation"]*nval+["test"]*ntest
+    parts = {g:name for root,name in zip(order,names) for g in components[root]}
+    for uid, g in owners.items():
+        assert parts[g]==parts[find(g)]
+    return parts,n
+
+
+def field_rows(src, mapping, stream):
+    return [dict(stream=stream, field=f, unit=mapping["units"].get(f,unit_of(f)) or "unknown")
+            for f in mapping["features"]]
+
+
+def visible_index(sequence, mapping, stats):
+    offset=mapping.get("offset_ms",0)/1000
+    field=mapping.get("visible","")
+    pending=[]
+    last=-1
+    cursor=0
+    def at(now):
+        nonlocal last,cursor
+        while cursor<len(sequence) and sequence[cursor][0]+offset<=now:
+            t,_,row=sequence[cursor]
+            v=stamp(row.get(field),mapping["time_unit"]) if field else t
+            if not field or v is None:
+                stats["unknown"]+=1
+            if v is not None:
+                check(v>=t,"可见时间早于采集时间。","Visibility precedes capture.")
+                if v+offset>now:
+                    stats["late"]+=1
+                heappush(pending,(v+offset,cursor))
+            cursor+=1
+        while pending and pending[0][0]<=now:
+            last=max(last,heappop(pending)[1])
+        return last
+    return at
+
+
+def align(project, config):
+    primary, aux = config["primary"],config["secondary"]
+    source = project.table(primary["file"],config["options"])
+    verify_roles(source,primary,config)
+    seqs = index_rows(source.rows,primary)
+    parts,n_independent = split_groups(seqs,config["group"])
+    cols = field_rows(source,primary,"primary")
+    raw_features = list(primary["features"])
+    extra, second, mapped = [],{},None
+    media = bool(aux and aux["media_file"])
+    if aux:
+        mapped = project.table(aux["file"],config["options"])
+        verify_roles(mapped,aux,config,True)
+        extra = list(aux["features"])
+        cols += field_rows(mapped,aux,"secondary")
+        rows = mapped.rows
+        if media:
+            rows = registry.get("FeatureExtractor","frame")(project.raw,project.media,rows,
+                                                          aux["media_file"],aux["frame_index"])
+            extra += list(RGB)
+            cols += [dict(stream="frame",field=f,unit="1") for f in RGB]
+        second = index_rows(rows,aux)
+        check(set(seqs)&set(second),"两张表没有共同分组，请检查标识。","Check group IDs. The tables have no matching groups.")
+    check(0<len(cols)<=96,"请选 1 至 96 个输入特征。","Choose 1–96 input features.")
+    if config["model"]=="fusion":
+        check(extra and raw_features,"融合模型需要两个来源的特征。","Fusion needs inputs from both sources.")
+    mixed = {str(r.get("source","")).upper()==ORIGIN for tab in (source,mapped) if tab for r in tab.rows if "source" in r}
+    if project.synthetic:
+        check(mixed=={True},"教学来源标记不一致。","Inconsistent teaching data marker.")
+    check(len(mixed)<=1, "合成与其他记录不可混用。", "Keep synthetic and other records separate.")
+    stats = dict(late=0,unknown=0,raw_rows=len(source.rows), independent_groups=n_independent, sequences=len(seqs), matched=0,
+                 unmatched=0, discarded_sampling=0, gap_breaks=0, invalid_steps=0, unlabelled=0,
+                 dropped_targets=0, missing_values=0, max_age_ms=0., unused_secondary_groups=len(set(second)-set(seqs)),
+                 origin="synthetic" if project.synthetic else "declared-synthetic" if True in mixed else "unclassified",
+                 time_profiles={}, periods_ms=[], columns={})
+    for src,mp,tag in [(source,primary,"primary"),(mapped,aux,"secondary")]:
+        if src:
+            stats["time_profiles"][tag]=src.time_profile(mp["time"],mp["time_unit"],mp["person"],mp["session"])
+            stats["columns"][tag]=src.stats()
+    groups = {}
+    for group, sequence in sorted(seqs.items()):
+        points, block = [],0
+        secondary = second.get(group,[])
+        times = [s[0]+aux["offset_ms"]/1000 for s in secondary]
+        dt = [b[0]-a[0] for a,b in zip(sequence,sequence[1:])]
+        typical = median(dt) if dt else 0.
+        stats["periods_ms"].append(round(1000*typical,6))
+        max_gap = config["max_gap_ms"]/1000 if config["max_gap_ms"] else 2.5*typical
+        lookup=visible_index(secondary,aux,stats) if aux else None
+        prev, retained = None,None
+        for t,i,row in sequence:
+            if prev is not None and t-prev>max_gap+1e-8:
+                stats["gap_breaks"]+=1
+                block+=1
+                retained=None
+            prev=t
+            features = [number(row.get(f)) for f in raw_features]
+            visible=primary.get("visible","")
+            ready=stamp(row.get(visible),primary["time_unit"]) if visible else t
+            if not visible or ready is None:
+                stats["unknown"]+=1
+            if ready is not None:
+                check(ready>=t,"可见时间早于采集时间。","Visibility precedes capture.")
+            if ready is None or ready>t:
+                stats["late"]+=int(ready is not None)
+                features=[None]*len(features)
+            match,age = None,None
+            if aux:
+                j = lookup(t)
+                if j>=0 and 0 <= (t-times[j])*1000 <= aux["max_age_ms"]+1e-6:
+                    age = max(0.,(t-times[j])*1000)
+                    _,match,other=secondary[j]
+                    features.extend(number(other.get(f)) for f in extra)
+                    stats["matched"]+=1
+                    stats["max_age_ms"]=max(stats["max_age_ms"],round(age,6))
+                else:
+                    stats["unmatched"]+=1
+                    features.extend([None]*len(extra))
+            label=row.get(config["target"])
+            if config["task"]=="forecast":
+                label=number(label)
+            else:
+                label=None if missing(label) else str(label).strip()
+            if label is None:
+                stats["unlabelled"]+=1
+            n_missing=features.count(None)
+            stats["missing_values"]+=n_missing
+            if n_missing==len(cols) or (n_missing and config["missing"]=="drop"):
+                stats["invalid_steps"]+=1
+                block+=1
+                retained=None
+                continue
+            if retained is not None and (t-retained)*1000+1e-5 < config["sample_ms"]:
+                stats["discarded_sampling"]+=1
+                continue
+            retained=t
+            points.append(Point(t,group,i,features,label,match,age,block))
+        groups[group]=points
+    if aux:
+        check(stats["matched"], "没有落在允许时差内的辅助数据，请核对时钟、偏移和单位。",
+              "No secondary observations matched. Check clock, offset and units.")
+    return groups, parts, cols, stats

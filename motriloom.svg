@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-labelledby="title">
+  <title id="title">MotriLoom · three measurements, one learning node</title>
+  <rect x="3" y="3" width="122" height="122" rx="32" fill="#102B45"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M23 92V44Q23 32 32 32Q38 32 43 41L64 76" stroke="#F5F8FA" stroke-width="10"/>
+    <path d="M105 92V44Q105 32 96 32Q90 32 85 41L64 76" stroke="#38CFA3" stroke-width="10"/>
+    <path d="M23 72H33Q38 72 41 64L45 54L58 86Q65 102 72 83L78 67Q81 59 86 59H105" stroke="#71B6E5" stroke-width="4.5"/>
+    <path d="M64 76L85 41" stroke="#38CFA3" stroke-width="10"/>
+  </g>
+  <circle cx="64" cy="76" r="13" fill="#102B45"/>
+  <circle cx="64" cy="76" r="8.5" fill="#38CFA3"/>
+  <circle cx="23" cy="92" r="6" fill="#F5F8FA"/>
+  <circle cx="105" cy="92" r="6" fill="#38CFA3"/>
+</svg>

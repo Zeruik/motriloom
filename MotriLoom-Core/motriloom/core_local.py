@@ -1,0 +1,115 @@
+"""Offline installation and review. The default workflow imports only the standard library."""
+from collections import Counter
+from pathlib import Path
+from urllib.parse import unquote,urlsplit
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+
+from . import ROOT
+from .align import align
+from .common import check,hash_file,local_file,new_id,read_json,save,identity
+from .project import Project
+from .registry import validate
+
+BASIC={'.csv','.tsv','.jsonl','.ndjson'}
+NOTICE='基础版支持 CSV、TSV 和 JSONL。视频与 Qt 不随包提供，请导入带时间戳的视觉特征表。 / Video and Qt are separate. Import timestamped features.'
+CPU_NOTE='尚未安装 CPU 训练扩展。仍可导入并检查记录。 / CPU training is optional. Import and review are available.'
+
+
+def install(parent,root=ROOT):
+    root=root.resolve()
+    parent=parent.resolve()
+    check(parent.is_dir() and not parent.is_relative_to(root),'请选择包外的文件夹。','Choose a parent outside the package.')
+    inventory=read_json(root/'core-files.json')
+    dest=parent/'MotriLoom Core'
+    if dest.exists():dest=parent/new_id('MotriLoom Core')
+    with tempfile.TemporaryDirectory(dir=parent,prefix='.core-') as temp:
+        stage=Path(temp)/'app'
+        stage.mkdir()
+        for name,expected in inventory.items():
+            parts=name.split('/')
+            check(all(p and p not in ('.','..') and ':' not in p and '\\' not in p for p in parts),
+                  '包内路径无效。','Invalid package path.')
+            src=root.joinpath(*parts)
+            check(not src.is_symlink() and src.resolve().is_relative_to(root) and src.is_file(),
+                  '请检查安装包。','Check the package contents.')
+            target=stage.joinpath(*parts)
+            target.parent.mkdir(parents=True,exist_ok=True)
+            shutil.copy2(src,target)
+            check(hash_file(target)==expected,'安装包校验失败，未覆盖旧版。','Verification failed. Previous copy preserved.')
+        check({'core.py','motriloom/core_ui.py','LICENSE'}<=inventory.keys(),
+              '安装包不完整。','Incomplete installer.')
+        save(stage/'core-files.json',inventory)
+        stage.rename(dest)
+    return dest
+
+
+def cpu_lock():
+    platform='win' if sys.platform=='win32' else 'linux'
+    subset=ROOT/'locks'/f'{platform}-core-cpu.json'
+    if subset.exists():return read_json(subset)
+    from tools.build_core import TRAIN
+    return [w for w in read_json(ROOT/'locks'/f'{platform}-cpu.json')['wheels'] if w['name'] in TRAIN]
+
+
+def site():
+    return ROOT/('.cpu-'+identity(cpu_lock())[:12])
+
+
+def verified_wheels(folder,records):
+    check(folder.is_dir() and not folder.is_symlink() and not folder.is_junction()
+          and not str(folder).startswith(('//','\\\\')),'请选择本机离线包目录。','Select a local wheel folder.')
+    for item in records:
+        address=urlsplit(item['url'])
+        name=unquote(address.path.rsplit('/',1)[1])
+        check(address.scheme=='https' and address.netloc in ('files.pythonhosted.org','download-r2.pytorch.org')
+              and name.endswith('.whl') and item['name'] not in ('av','shiboken6','pyside6-essentials','pyside6'),
+              '扩展清单异常。','Invalid CPU lock.')
+        wheel=local_file(folder,name)
+        check(wheel.is_file() and hash_file(wheel)==item['sha256'],
+              f'缺失或校验失败 / Missing or damaged: {name}','Use the exact locked wheel.')
+        yield wheel
+
+
+def setup_cpu(folder):
+    records=cpu_lock()
+    target=site()
+    check(not target.exists(),'本版本扩展已存在。','CPU extension already installed.')
+    with tempfile.TemporaryDirectory(dir=ROOT,prefix='.cpu-stage-') as temp:
+        stage=Path(temp)
+        req=stage/'requirements.txt'
+        req.write_text(''.join(f"{path.resolve().as_uri()} --hash=sha256:{item['sha256']}\n"
+                       for path,item in zip(verified_wheels(folder,records),records)),encoding='utf8')
+        env=dict(os.environ,PIP_CONFIG_FILE=os.devnull,TMP=temp,TEMP=temp,TMPDIR=temp)
+        cmd=[sys.executable,'-I','-B','-X','utf8','-m','pip','--isolated','--disable-pip-version-check','install',
+             '--no-input','--no-index','--only-binary=:all:','--no-cache-dir','--no-compile','--ignore-installed',
+             '--require-hashes','--target',str(stage/'site'),'-r',str(req)]
+        result=subprocess.run(cmd,env=env,cwd=stage)
+        check(result.returncode==0,'扩展安装失败。请核对 Python 3.12、pip 和离线包。','Check Python 3.12, pip and the wheel set.')
+        (stage/'site').rename(target)
+
+
+def imported(parent,paths):
+    paths=list(map(Path,paths))
+    check(paths and all(p.suffix.lower() in BASIC for p in paths),NOTICE,'Select CSV, TSV or JSONL.')
+    check(sum(p.stat().st_size for p in paths)<=12*1024**2,'入门版一次最多 12 MiB。','Core accepts up to 12 MiB.')
+    p=Project.create(parent,new_id('Records'))
+    p.add(paths)
+    return p
+
+
+def inspect_project(project,config=None):
+    c=config or project.defaults()
+    # Review the clocks only. No test metrics, model fitting, or label approval here.
+    validate('run',{**c,'confirmed':True})
+    groups,parts,cols,a=align(project,c)
+    split=dict(Counter(parts.values()))
+    info={'origin':a['origin'],'rows':a['raw_rows'],'groups':a['independent_groups'],
+          'split_sequences':split,'inputs':cols,'rates':a['time_profiles'],
+          'matched':a['matched'],'missing':a['missing_values'],'late':a['late'],
+          'unknown_visibility':a['unknown'],'missing_labels':a['unlabelled']}
+    return c,info
