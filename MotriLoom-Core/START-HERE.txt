@@ -35,3 +35,15 @@ Copyright © 2026 TechABJ · zeruik@qq.com
 
 管理员可用 `py -3.12 -I -S -B core.py inspect "项目目录"` 检查记录。重定向到文件的结果使用无 BOM 的 UTF-8 JSON。成功返回 0，项目错误返回 2，错误对象写入标准错误。旧版使用的 Python 字典文本已改为 JSON。此命令不会启动训练。
 Administrators can inspect a project without training. Redirected output uses UTF-8 JSON without a BOM. Exit 0 writes the report to stdout. Invalid project input returns 2 and writes an error object to stderr. Consumers of 0.1.0 dictionary text should switch to JSON.
+
+## 0.1.2 · 双表检查 / Two-table review
+
+1. 选择「导入主表和视觉特征表」，先选观测表，再选视觉特征表。每张表选采集时间、单位、人员、会话和可见时间。只有唯一匹配的常用列名才会建议。received_ns 仅在接收即为可用时才合适。不同设备本地时钟必须先换算到共同时间轴，不能直接将 source_ns 与收到时间比较。
+   Choose the primary table first, then visual features. Check both capture and visibility columns, units and group keys. Use received_ns only if receipt means availability. Convert clocks to one time base before import.
+2. 任务页分别选择两表的数值特征，选择主表目标，确认后预览分组。可见列未选时仅按采集时间离线配对，计为未知。已映射列中的空值无法作为可用输入。迟到按主表观测时刻或视觉记录首次遇到的主表时刻计算，每条只计一次。迟到的视觉记录可在以后可见时使用，默认时限 240 ms。未查询行另计。匹配次数可多于视觉行数。
+   Select numeric inputs from both lists and a primary target, then confirm. Without a visibility column, capture-only matches remain unverified. Missing mapped visibility excludes that observation. Late means unavailable at the first eligible primary tick. A later tick can reuse a visible frame within 240 ms. Unqueried rows are separate.
+3. 项目目录的 split-review.json 包含本地组标识，不要公开。split-v1 按人员隔离，无人员时按会话隔离，同一个人的会话不跨集。按分组成员的稳定摘要排序，验证和测试各取独立组数的 20% 四舍到最近整数（恰好一半取偶数），各至少一组，其余训练。至少三组。外部评估前逐一核对人员、会话和集合，不能直接复用其他工具划分。
+   Keep split-review.json private. Review the local membership list before comparing tools. The wizard groups by person, falling back to session, before windowing. Stable component hashes order the groups. Validation and test each take max(1, round(0.2 × groups)) with ties to even. At least three groups are required.
+
+内置教学例的主表选择 timestamp_ms、ms、subject、session。未提供可见时钟时保持空白，不得将采集列重复指定为可见列。
+For the built-in lesson use timestamp_ms, ms, subject and session. Leave visibility blank when unavailable.

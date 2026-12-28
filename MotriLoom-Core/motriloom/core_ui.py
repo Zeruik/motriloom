@@ -79,12 +79,13 @@ class Studio:
         label(p,'从一份虚构的双髋观测记录开始。无需摄像头、显卡或联网。\nStart with synthetic sensor and visual features.')
         button(p,'demo','创建合成示例  /  Start a synthetic lesson',self.demo,True)
         button(p,'import','导入 CSV、TSV 或 JSONL  /  Import a local table',self.load)
+        button(p,'pair','导入主表和视觉特征表 / Import two tables',self.pair)
         button(p,'open','继续项目  /  Reopen project',self.reopen)
         button(p,'optional','视频、Qt 和 CPU 组件说明  /  Optional components',self.components)
         p=pages[1]
         grid=ttk.Frame(p)
         grid.pack(fill='x')
-        for i,(key,title) in enumerate([('time','时间 Clock'),('time_unit','单位 Unit'),('person','人员 Person'),('session','会话 Session')]):
+        for i,(key,title) in enumerate([('time','时间 Clock'),('time_unit','单位 Unit'),('person','人员 Person'),('session','会话 Session'),('visible','可见 Visible'),('experiment','实验 Experiment')]):
             r,c=divmod(i,2)
             ttk.Label(grid,text=title).grid(row=r,column=2*c,sticky='w',padx=4,pady=3)
             widget=ttk.Combobox(grid,state='readonly',width=13)
@@ -92,6 +93,17 @@ class Studio:
             grid.columnconfigure(2*c+1,weight=1)
             widget.bind('<<ComboboxSelected>>',lambda _:self.invalidate())
             self.fields[key]=widget
+        self.primary_title=label(p,'')
+        self.aux_box=ttk.LabelFrame(p)
+        self.aux_fields={}
+        for i,key in enumerate(self.fields):
+            r,c=divmod(i,2)
+            ttk.Label(self.aux_box,text=grid.grid_slaves(row=r,column=2*c)[0].cget('text')).grid(row=r,column=2*c,sticky='w')
+            w=ttk.Combobox(self.aux_box,state='readonly',width=12)
+            w.grid(row=r,column=2*c+1,sticky='ew')
+            self.aux_box.columnconfigure(2*c+1,weight=1)
+            w.bind('<<ComboboxSelected>>',lambda _:self.invalidate())
+            self.aux_fields[key]=w
         self.preview=tk.Canvas(p,bg='white',highlightthickness=0,height=84)
         self.preview.pack(fill='x',pady=5)
         button(p,'inspect','核对时间与分组  /  Check clock and groups',self.inspect,True)
@@ -107,10 +119,13 @@ class Studio:
         self.inputs=tk.Listbox(p,selectmode='multiple',exportselection=False,height=4,fg=NAVY,bg='white',
                                selectbackground=NAVY,selectforeground='white',borderwidth=0)
         self.inputs.pack(fill='both',expand=True)
+        self.aux_inputs=tk.Listbox(p,selectmode='multiple',exportselection=False,height=3)
+        self.aux_inputs.bind('<<ListboxSelect>>',lambda _:self.invalidate())
         self.accept=ttk.Checkbutton(p,text='已核对目标、分组和时间  /  Confirm labels, groups and clocks',variable=self.confirm)
         self.accept.pack(anchor='w')
         button(p,'review','预览划分  /  Preview group split',self.review,True)
         p=pages[3]
+        self.audit=label(p,'')
         self.extension=label(p,'')
         button(p,'cpu','选择已核验的离线依赖文件夹  /  Add offline CPU wheels',self.cpu)
         button(p,'train','开始或恢复线性基线  /  Start or resume baseline',self.train,True)
@@ -155,6 +170,7 @@ class Studio:
         self.confirm.set(False)
         self.config=None
         self.run=None
+        self.audit.configure(text='')
 
     def demo(self):
         parent=pick_folder('选择保存位置 / Save lesson')
@@ -170,22 +186,59 @@ class Studio:
         parent=pick_folder('选择项目位置 / Save project')
         if parent:self.show(imported(parent,[file]))
 
+    def pair(self):
+        files=[]
+        for title in ('1 主表 / Primary observations','2 视觉特征表 / Visual features'):
+            f=filedialog.askopenfilename(title=title,filetypes=[('Records','*.csv *.tsv *.jsonl *.ndjson')])
+            if not f:return
+            files.append(Path(f))
+        parent=pick_folder('保存项目 / Save project')
+        if parent:
+            p=imported(parent,files)
+            self.show(p,files[0].name)
+
     def reopen(self):
         f=filedialog.askopenfilename(filetypes=[('MotriLoom','*.motriloom')])
         if f:self.show(Project(f))
 
-    def show(self,p):
+    def show(self,p,primary_name=None):
         check(not p.media and all(not n.lower().endswith('.xlsx') for n in p.tables),NOTICE,'Core accepts table-only projects.')
         c=p.meta.get('config') or p.defaults()
+        if not p.meta.get('config') and not p.synthetic and len(p.tables)==2:
+            first=primary_name or p.tables[0]
+            second=next(n for n in p.tables if n!=first)
+            c.update(primary=p.mapping(first),secondary=p.mapping(second,True),target='')
+            if primary_name:
+                p.meta['files'].sort(key=lambda entry:entry['name']!=first)
+                p.save()
         m=c['primary']
         tab=p.table(m['file'])
         self.invalidate()
         self.project=p
+        self.audit.configure(text='')
         self.base=c
         self.banner.configure(text=('合成教学 / SYNTHETIC' if p.synthetic else '来源未核实 / Unverified')+'    ·    '+p.path.name)
-        for key,w in self.fields.items():
-            w.configure(values=['','s','ms','µs','ns','ISO 8601'] if key=='time_unit' else ['']+tab.fields)
-            w.set(m[key])
+        from .tables import suggest
+        self.primary_title.configure(text=m['file']+' · 同一时钟与单位 / Same clock and unit · 空白为未知 / Blank = unknown')
+        self.preview.pack_forget()
+        self.aux_box.pack_forget()
+        self.aux_inputs.pack_forget()
+        aux=c['secondary']
+        for role,widgets in [(m,self.fields),(aux,self.aux_fields)]:
+            if not role:continue
+            names=p.table(role['file']).fields
+            for key,w in widgets.items():
+                w.configure(values=['','s','ms','µs','ns','ISO 8601'] if key=='time_unit' else ['']+names)
+                w.set(role.get(key,suggest(names,'visible') if key=='visible' else ''))
+        if aux:
+            self.aux_box.configure(text='视觉 / Visual · '+aux['file'])
+            self.aux_box.pack(fill='x',before=self.buttons['inspect'])
+            self.aux_inputs.delete(0,'end')
+            for f in p.table(aux['file']).fields:
+                self.aux_inputs.insert('end','视觉 / Visual · '+f)
+                if f in aux['features']:self.aux_inputs.selection_set('end')
+            self.aux_inputs.pack(fill='x',before=self.accept)
+        else:self.preview.pack(fill='x',before=self.buttons['inspect'])
         self.task.current(int(c['task']=='forecast'))
         self.target.configure(values=tab.fields)
         self.target.set(c['target'])
@@ -244,11 +297,26 @@ class Studio:
         m['features']=[self.inputs.get(i) for i in self.inputs.curselection()]
         c={**self.base,'primary':m,'target':self.target.get(),'task':['classification','forecast'][self.task.current()],
            'group':'person' if m['person'] else 'session','confirmed':True,'model':'linear','device':'cpu'}
+        if c['secondary']:
+            aux={**c['secondary'],**{k:w.get() for k,w in self.aux_fields.items()}}
+            names=self.project.table(aux['file']).fields
+            aux['features']=[names[i] for i in self.aux_inputs.curselection()]
+            c['secondary']=aux
         _,r=inspect_project(self.project,c)
+        from .common import save
+        save(self.project.path/'split-review.json',r)
+        if not self.project.meta.get('latest'):
+            self.project.meta['config']=c
+            self.project.save()
+        late=r['visibility']['late']
+        unknown=r['visibility']['unknown']
+        self.audit.configure(text=f"主表 / 视觉 Primary / Visual · 迟到 Late {late['primary']} / {late['secondary']} · 未知 Unknown {unknown['primary']} / {unknown['secondary']}\n"
+                             f"split-v1 · {c['group']} · {r['groups']} 独立组 / groups · 先分组再开窗。外部划分须逐组核对。\n"
+                             f"视觉行 / Visual rows {r['secondary_rows']} · 未查询 / Unqueried {r['unqueried']} · split-review.json")
         self.config=c
         self.run=None
         s=r['split_sequences']
-        self.status.set(f"训练 / 验证 / 测试  {s['train']} / {s['validation']} / {s['test']} 条序列   ·   {r['matched']} 条视觉匹配   ·   缺失 {r['missing']}   ·   可见时间未知 {r['unknown_visibility']}，无法核验实时性")
+        self.status.set(f"训练 / 验证 / 测试  {s['train']} / {s['validation']} / {s['test']} 条序列   ·   {r['matched']} 条视觉匹配   ·   缺失 {r['missing']}   ·   迟到 Late {r['late']} · 未知 Unknown {r['unknown_visibility']} · 不证明实时性")
         self.tabs.select(3)
 
     def components(self):

@@ -19,10 +19,12 @@ MAX_ROWS, MAX_FIELDS, MAX_CELLS = 150_000, 256, 2_000_000
 MAX_TABLE = 40 * 1024 * 1024
 TIME_SCALES = {"s": 1., "ms": .001, "µs": 1e-6, "ns": 1e-9}
 KNOWN = {
-    "time": ("timestamp_ms", "time_ms", "timestamp_us", "timestamp_ns", "time_s", "timestamp_s",
+    "visible": tuple(prefix+suffix for prefix in ("visible","available","received","visible_time","available_at","可见时间")
+                     for suffix in ("","_s","_ms","_us","_ns")),
+    "time": ("capture_ns","capture_ms","capture_time_ns","capture_time_ms","tick_ns","timestamp_ms", "time_ms", "timestamp_us", "timestamp_ns", "time_s", "timestamp_s",
              "time", "timestamp", "时间戳", "时间", "时间戳_ms", "时间_秒"),
     "person": ("subject", "participant", "person_id", "person", "subject_id", "人员", "人员编号", "被试"),
-    "session": ("session", "session_id", "recording", "trial_id", "会话", "会话编号", "记录编号"),
+    "session": ("seq","sequence","session", "session_id", "recording", "trial_id", "会话", "会话编号", "记录编号"),
     "experiment": ("experiment", "experiment_id", "group", "实验组", "实验编号"),
     "target": ("label", "terrain", "class", "posture", "标签", "地形", "姿态"),
 }

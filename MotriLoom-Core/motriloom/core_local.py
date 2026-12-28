@@ -103,7 +103,8 @@ def imported(parent,paths):
 
 
 def inspect_project(project,config=None):
-    c=config or project.defaults()
+    c=config or project.meta.get("config") or project.defaults()
+    check(c['dataset']==project.dataset_id,'数据已更改，请重新确认。','Review changed records.')
     # Review the clocks only. No test metrics, model fitting, or label approval here.
     validate('run',{**c,'confirmed':True})
     groups,parts,cols,a=align(project,c)
@@ -112,4 +113,13 @@ def inspect_project(project,config=None):
           'split_sequences':split,'inputs':cols,'rates':a['time_profiles'],
           'matched':a['matched'],'missing':a['missing_values'],'late':a['late'],
           'unknown_visibility':a['unknown'],'missing_labels':a['unlabelled']}
+    info.update(rule="split-v1",isolation=c["group"],dataset=project.dataset_id,
+                clocks={k:{field:c[k].get(field,"") for field in ("file","time","time_unit","visible","person","session","experiment")}
+                        for k in ("primary","secondary") if c[k]},
+                assignments=[dict(person=g[0],session=g[1],experiment=g[2],split=parts[g]) for g in sorted(parts)],
+                secondary_rows=a.get("considered",0)+a.get("unqueried",0),unqueried=a.get("unqueried",0))
+    info["visibility"]={}
+    for name in ("late","unknown"):
+        visual=a.get("visual_"+name,0)
+        info["visibility"][name]=dict(primary=a[name]-visual,secondary=visual)
     return c,info

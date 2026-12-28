@@ -63,7 +63,13 @@ def verify_roles(source, mapping, config, secondary=False):
               "请选择单独的观测目标或分类标签。", "Choose a separate observation target or classification label.")
     if mapping.get("visible"):
         check(mapping["visible"] in fields,"请核对可见时间。","Check visibility column.")
-        required.append(mapping["visible"])
+        field=mapping["visible"]
+        check(field not in required and (secondary or field!=config["target"]),
+              "可见时间须独立于采集、分组与目标列。","Choose a distinct visibility column.")
+        unit=unit_of(field)
+        check(unit not in ("s","ms","µs","ns") or unit==mapping["time_unit"],
+              "可见与采集时间必须使用相同单位。","Use the same clock units.")
+        required.append(field)
     inputs = set(mapping["features"])
     check(inputs<=fields and not inputs.intersection(required), "输入不能包含时间或分组标识。",
           "Remove clocks and group identifiers from the inputs.")
@@ -146,12 +152,15 @@ def visible_index(sequence, mapping, stats):
         while cursor<len(sequence) and sequence[cursor][0]+offset<=now:
             t,_,row=sequence[cursor]
             v=stamp(row.get(field),mapping["time_unit"]) if field else t
+            stats["considered"]=stats.get("considered",0)+1
             if not field or v is None:
                 stats["unknown"]+=1
+                stats["visual_unknown"]=stats.get("visual_unknown",0)+1
             if v is not None:
                 check(v>=t,"可见时间早于采集时间。","Visibility precedes capture.")
                 if v+offset>now:
                     stats["late"]+=1
+                    stats["visual_late"]=stats.get("visual_late",0)+1
                 heappush(pending,(v+offset,cursor))
             cursor+=1
         while pending and pending[0][0]<=now:
@@ -259,6 +268,7 @@ def align(project, config):
             points.append(Point(t,group,i,features,label,match,age,block))
         groups[group]=points
     if aux:
+        stats["unqueried"]=len(mapped.rows)-stats.get("considered",0)
         check(stats["matched"], "没有落在允许时差内的辅助数据，请核对时钟、偏移和单位。",
               "No secondary observations matched. Check clock, offset and units.")
     return groups, parts, cols, stats
