@@ -8,22 +8,16 @@ from tkinter import ttk,filedialog,messagebox
 from . import ROOT
 from .common import Problem,check,new_id,read_json
 from .project import Project
-from .core_local import install,imported,inspect_project,review_clocks,site,NOTICE,CPU_NOTE
+from .core_local import install,imported,review_clocks,site,NOTICE,CPU_NOTE
+from .core_local import DRAFT_FILE, check_current, current_config, has_draft, restore_draft, save_review
 from .report import saved_report
+from .checklist import WINDOW_HINTS, checklist, export_text
+from .core_local import inspect_project
 from .control import TEXT,phase,recovery_text
 
 NAVY='#102B45'
 MINT='#38CFA3'
 PAPER='#F5F8FA'
-
-WINDOW_HINTS = {
-    'empty': '有集合没有窗口。请在第 3 步缩短窗口，检查间断和目标。 / Empty split. Check window, gaps and targets in step 3.',
-    'classes': '训练窗口需覆盖 2–128 类，请检查标签和步长。 / Check labels and stride. Training requires 2–128 classes.',
-    'unseen': '训练窗口未覆盖所有类别，请核对标签或补充独立训练记录。 / Check labels or add independent training data.',
-    'missing_input': '某输入在训练窗口中全为空，请核对字段及可见时间。 / Check inputs and visibility in training windows.',
-    'budget': '窗口总量过大，请增大步长或缩短窗口。 / Increase stride or shorten the window.',
-}
-
 
 def child(*args):
     return [sys.executable,'-I','-S','-B',str(ROOT/'core.py'),*map(str,args)]
@@ -92,7 +86,12 @@ class Studio:
         button(p,'demo','创建合成示例  /  Start a synthetic lesson',self.demo,True)
         button(p,'import','导入 CSV、TSV 或 JSONL  /  Import a local table',self.load)
         button(p,'pair','导入主表和视觉特征表 / Import two tables',self.pair)
-        button(p,'open','继续项目  /  Reopen project',self.reopen)
+        saved=ttk.Frame(p)
+        saved.pack(fill='x')
+        button(saved,'open','继续项目 / Reopen project',self.reopen)
+        button(saved,'draft','打开预览草稿 / Open draft',lambda:self.reopen(draft=True))
+        for key in ('open','draft'):
+            self.buttons[key].pack(side='left',fill='x',expand=True)
         button(p,'optional','视频、Qt 和 CPU 组件说明  /  Optional components',self.components)
         p=pages[1]
         grid=ttk.Frame(p)
@@ -144,7 +143,12 @@ class Studio:
         self.accept=ttk.Checkbutton(p,text='已核对目标、分组和时间  /  Confirm labels, groups and clocks',variable=self.confirm,
                                     command=lambda:None if self.confirm.get() else self.invalidate())
         self.accept.pack(anchor='w')
-        button(p,'review','预览划分  /  Preview group split',self.review,True)
+        actions=ttk.Frame(p)
+        actions.pack(fill='x')
+        button(actions,'checklist','核对设置 / Check settings',self.explain)
+        button(actions,'review','预览划分 / Preview group split',self.review,True)
+        for key in ('checklist','review'):
+            self.buttons[key].pack(side='left',fill='x',expand=True)
         p=pages[3]
         self.audit=label(p,'')
         self.extension=label(p,'')
@@ -209,6 +213,8 @@ class Studio:
             state=(training if key in ('pause','stop') else not active)
             if key=='train' and not self.config:state=False
             b.configure(state='normal' if state else 'disabled')
+        self.buttons['train'].configure(text='继续原运行 / Resume saved run' if self.run else
+                                         '开始新训练 / Start new run')
         for i in range(5):
             enabled=not active or i==self.tabs.index('current')
             self.tabs.tab(i,state='normal' if enabled else 'disabled')
@@ -249,7 +255,7 @@ class Studio:
         self.config=None
         self.run=None
         self.audit.configure(text='')
-        self.buttons['train'].configure(state='disabled')
+        self.buttons['train'].configure(state='disabled',text='开始新训练 / Start new run')
 
     def demo(self):
         parent=pick_folder('选择保存位置 / Save lesson')
@@ -276,13 +282,16 @@ class Studio:
             p=imported(parent,files)
             self.show(p,files[0].name)
 
-    def reopen(self):
+    def reopen(self,*,draft=False):
         f=filedialog.askopenfilename(filetypes=[('MotriLoom','*.motriloom')])
-        if f:self.show(Project(f))
+        if f:self.show(Project(f),draft=draft)
 
-    def show(self,p,primary_name=None):
+    def show(self,p,primary_name=None,*,draft=False):
         check(not p.media and all(not n.lower().endswith('.xlsx') for n in p.tables),NOTICE,'Core accepts table-only projects.')
-        c=p.meta.get('config') or p.defaults()
+        if draft:
+            c, report=restore_draft(p)
+        else:
+            c=current_config(p)
         if not p.meta.get('config') and not p.synthetic and len(p.tables)==2:
             first=primary_name or p.tables[0]
             second=next(n for n in p.tables if n!=first)
@@ -330,14 +339,22 @@ class Studio:
         self.status.set(f"{tab.name}    ·    {len(tab.rows)} 条观测 / observations    ·    {len(tab.fields)} 列 / columns")
         self.tabs.select(1)
         self.draw(tab,m['features'])
-        if p.meta.get('latest'):
+        if draft:
+            n=report['window_review']['counts']
+            self.banner.configure(text=self.banner.cget('text')+' · 草稿 / Draft')
+            self.status.set(f"草稿 Draft · 窗口 {c['window']} · 步长 {c['stride']} · 窗口 Train/Val/Test {n['train']} / {n['validation']} / {n['test']} · 请重新核对。训练会新建运行。 / Review before starting a new run.")
+        elif p.meta.get('latest'):
             self.run=p.run()
+            self.audit.configure(text=f"原运行 / Saved run · {self.run.name} · {c['target']}\n"
+                                      f"窗口 Window {c['window']} · 步长 Stride {c['stride']} · Seed {c['seed']}")
             self.config=c
             state=phase(self.run,False)
             self.tabs.select(4 if state=='finished' else 3)
             self.status.set(recovery_text(self.run,state))
             self.refresh()
             if state=='finished':self.load_report()
+            if has_draft(p):
+                self.status.set(self.status.get()+' · 可在导入页检查草稿 / Check draft in Import')
 
     def draw(self,tab,features):
         self.preview.delete('all')
@@ -377,12 +394,11 @@ class Studio:
             text += f" · 视觉 Visual {rate(report['secondary'])} · 共同序列 Shared {report['shared']}"
             if report['primary_only'] or report['visual_only']:
                 text += f" · 仅主表 / 仅视觉 Unpaired P/V {report['primary_only']} / {report['visual_only']}"
-        self.status.set(text)
+        self.status.set(text+' · 第 3 步选择输入和目标，再点「核对设置」。 / Select inputs and target, then Check settings.')
         self.tabs.select(2)
 
-    def review(self):
+    def selection(self):
         m,aux=self.mapping()
-        check(self.confirm.get(),'请核对并勾选确认。','Confirm the field mapping.')
         m['features']=[self.inputs.get(i) for i in self.inputs.curselection()]
         c={**self.base,'primary':m,'target':self.target.get(),'task':['classification','forecast'][self.task.current()],
            'group':'person' if m['person'] else 'session','confirmed':True,'model':'linear','device':'cpu'}
@@ -395,12 +411,73 @@ class Studio:
             check(1<=len(value)<=3 and value.isascii() and value.isdecimal() and 1<=int(value)<=256,
                   '窗口和步长请填 1–256 的整数。','Use whole numbers from 1 to 256 for window and stride.')
             c[key]=int(value)
-        _,r=inspect_project(self.project,c)
-        from .common import save
-        save(self.project.path/'split-review.json',r)
-        if not self.project.meta.get('latest'):
-            self.project.meta['config']=c
-            self.project.save()
+        return c
+
+    def explain(self):
+        project=self.project
+        c=self.selection()
+        check_current(project)
+        _,r=inspect_project(project,c)
+        text=checklist(project,c,r)
+        issues=r['window_review']['issues']
+        win=tk.Toplevel(self.root)
+        win.title('训练前核对 / Check settings')
+        win.transient(self.root)
+        win.geometry(f'{min(750,self.root.winfo_width())}x{min(580,self.root.winfo_height())}')
+        tools=ttk.Frame(win,padding=8)
+        tools.pack(side='bottom',fill='x')
+        note=ttk.Label(win,text='检查列名后再保存到本机。 / Check column names before saving locally.',wraplength=500)
+        note.pack(side='bottom',anchor='w',padx=10)
+        area=tk.Text(win,wrap='word',width=20,height=6,bg='white',fg=NAVY,relief='flat',
+                     font=self.result.cget('font'),padx=14,pady=8,spacing3=3)
+        scroll=ttk.Scrollbar(win,command=area.yview)
+        area.configure(yscrollcommand=scroll.set)
+        scroll.pack(side='right',fill='y')
+        area.pack(fill='both',expand=True)
+        area.insert('1.0',text)
+        area.configure(state='disabled')
+        def export():
+            folder=filedialog.askdirectory(parent=win,title='保存在本机 / Save locally',mustexist=True)
+            if folder:
+                try:
+                    check_current(project)
+                    check(not Path(folder).resolve().is_relative_to(project.raw.resolve()),
+                          '请把清单保存在原件目录之外。','Save outside the raw folder.')
+                    saved=export_text(Path(folder),text)
+                    note.configure(text='已保存 / Saved · '+saved.name)
+                except Problem as exc:
+                    note.configure(text=str(exc))
+                except (ValueError,OSError):
+                    note.configure(text='无法保存，请选择可写的本地目录。 / Choose a writable local folder.')
+        def accept():
+            check(self.project is project and self.selection()==c,
+                  '选择已变化，请重新核对。','Selection changed. Check again.')
+            self.confirm.set(True)
+            self.review()
+        def finish():
+            win.destroy()
+            self.guard(accept)
+        ttk.Button(tools,text='返回修改 / Back',command=win.destroy).pack(side='left')
+        ttk.Button(tools,text='保存清单 / Save TXT',command=export).pack(side='left',padx=4)
+        ttk.Button(tools,text='确认并预览 / Confirm',command=finish,style='Accent.TButton',
+                   state='disabled' if issues else 'normal').pack(side='right')
+        win.update_idletasks()
+        self.status.set(WINDOW_HINTS[issues[0]] if issues else
+                        '请核对目标、输入单位和分组，再确认预览。 / Check the target, units and groups before confirming.')
+        win.grab_set()
+        area.focus_set()
+
+    def review(self):
+        check(self.confirm.get(),'请核对并勾选确认。','Confirm the field mapping.')
+        try:
+            c=self.selection()
+            r=save_review(self.project,c)
+        except Exception:
+            self.invalidate()
+            raise
+        filename=DRAFT_FILE if self.project.meta['latest'] else 'split-review.json'
+        if self.project.meta['latest']:
+            self.banner.configure(text=self.banner.cget('text').removesuffix(' · 草稿 / Draft')+' · 草稿 / Draft')
         plan=r['window_review']
         n=plan['counts']
         totals=f"{n['train']} / {n['validation']} / {n['test']}"
@@ -420,7 +497,7 @@ class Studio:
         unknown=r['visibility']['unknown']
         self.audit.configure(text=f"主表 / 视觉 Primary / Visual · 迟到 Late {late['primary']} / {late['secondary']} · 未知 Unknown {unknown['primary']} / {unknown['secondary']}\n"
                              f"split-v1 · {c['group']} · {r['groups']} 独立组 / groups · 先分组再开窗。外部划分须逐组核对。\n"
-                             f"窗口数 Train/Val/Test {totals} · 窗口 {c['window']} · 步长 {c['stride']} · split-review.json")
+                             f"窗口数 Train/Val/Test {totals} · 窗口 {c['window']} · 步长 {c['stride']} · {filename}")
         self.clear_report()
         self.config=c
         self.run=None
@@ -440,7 +517,12 @@ class Studio:
     def train(self):
         check(site().is_dir(),CPU_NOTE,'No model has been trained.')
         check(self.config and self.project,'请先确认任务并预览划分。','Review the task first.')
-        if not self.run:self.run=self.project.new_run(self.config)
+        check_current(self.project)
+        if not self.run:
+            self.run=self.project.new_run(self.config)
+            self.banner.configure(text=self.banner.cget('text').removesuffix(' · 草稿 / Draft'))
+            self.audit.configure(text=f"运行 / Run · {self.run.name} · {self.config['target']}\n"
+                                      f"窗口 Window {self.config['window']} · 步长 Stride {self.config['stride']} · Seed {self.config['seed']}")
         check(phase(self.run,False)!='finished','训练已完成，请查看导出。','Training complete.')
         for name in ('stop','pause','phase.json'):(self.run/name).unlink(missing_ok=True)
         self.spawn('train',self.run)

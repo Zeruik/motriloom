@@ -1,4 +1,7 @@
+from array import array
 from collections import Counter
+from hashlib import sha256
+from math import nan
 from .align import align
 from .common import check,identity
 from .registry import validate
@@ -84,6 +87,16 @@ def window_indices(seq, width, stride, horizon, audit, poll=None):
             yield i, end
 
 
+def input_key(points):
+    """Local comparison of equal-shaped windows, excluding groups, times and labels.
+
+    Inputs are finite numbers or None. Use a distinct missing marker and treat
+    negative zero as zero. No digest or raw values leave this process.
+    """
+    values = array('d', (nan if v is None else v or 0.0 for point in points for v in point.inputs))
+    return sha256(values).digest()
+
+
 def review_windows(groups, parts, columns, c):
     """Count eligible windows without tensors, fitting, evaluation or held-out label names."""
     width, stride = c['window'], c['stride']
@@ -93,6 +106,9 @@ def review_windows(groups, parts, columns, c):
     absent = set(range(len(columns)))
     train_labels = set()
     unseen = False
+    origins = {}
+    duplicate = False
+    remaining = MAX_SCALARS
     # Establish label coverage on training windows before evaluating compatibility.
     for part in counts:
         for group, seq in groups.items():
@@ -101,6 +117,12 @@ def review_windows(groups, parts, columns, c):
             next_row = 0
             for i, end in window_indices(seq, width, stride, horizon, audit):
                 counts[part] += 1
+                remaining -= width * len(columns)
+                if not duplicate and remaining >= 0:
+                    key = input_key(seq[i-width+1:i+1])
+                    duplicate = origins.setdefault(key,part) != part
+                    if duplicate:
+                        origins.clear()
                 if part == 'train':
                     if absent:
                         # Inspect each included training row at most once, even with overlap.
@@ -117,8 +139,10 @@ def review_windows(groups, parts, columns, c):
     issues = []
     if not all(counts.values()):
         issues.append('empty')
-    if sum(counts.values()) * width * len(columns) > MAX_SCALARS:
+    if remaining < 0:
         issues.append('budget')
+    if duplicate:
+        issues.append('duplicate')
     if counts['train']:
         if absent:
             issues.append('missing_input')
@@ -146,8 +170,7 @@ def prepare(project,c,*,poll=lambda needed: None, budget=SCRATCH):
     for g,seq in groups.items():
         for i, end in window_indices(seq, w, c['stride'], h, a, poll):
             points=seq[i-w+1:i+1]
-            x=[p.inputs for p in points]
-            key=identity(x)
+            key=input_key(points)
             part=parts[g]
             check(origins.setdefault(key,part)==part,'跨集合出现相同输入窗口，请核对重复记录。','Duplicate window across splits.')
             count+=w*len(cols)

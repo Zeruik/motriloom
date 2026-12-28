@@ -1,0 +1,133 @@
+"""Read-only teaching summary. Never include data rows, file paths or held-out scores."""
+import json
+from .common import check, identity, local_file, new_id
+from .tables import TIME_SCALES, unit_of
+
+WINDOW_HINTS = {
+    'empty': '有集合没有窗口。请在第 3 步缩短窗口，检查间断和目标。 / Empty split. Check window, gaps and targets in step 3.',
+    'classes': '训练窗口需覆盖 2–128 类，请检查标签和步长。 / Check labels and stride. Training requires 2–128 classes.',
+    'unseen': '训练窗口未覆盖所有类别，请核对标签或补充独立训练记录。 / Check labels or add independent training data.',
+    'missing_input': '某输入在训练窗口中全为空，请核对字段及可见时间。 / Check inputs and visibility in training windows.',
+    'duplicate': '不同集合有完全相同的输入窗口。请核对重复记录、分组和输入列。 / Duplicate window across splits. Check copies, groups and inputs.',
+    'budget': '窗口总量过大，请增大步长或缩短窗口。 / Increase stride or shorten the window.',
+}
+
+
+STREAMS = {'primary':'主表 Primary', 'secondary':'视觉 Visual'}
+ROLES = {'time':'采集列 Clock', 'time_unit':'时间单位 Unit', 'visible':'可见列 Visible',
+         'person':'人员列 Person', 'session':'会话列 Session', 'experiment':'实验列 Experiment',
+         'features':'输入列 Inputs'}
+FIELDS = {'target':'目标列 Target', 'task':'任务 Task', 'group':'隔离依据 Group',
+          'window':'窗口行数 Window', 'stride':'移动行数 Stride', 'model':'模型 Model',
+          'device':'设备 Device'}
+
+
+def display(value):
+    """Keep a field name on one line even if it contains control or bidi marks."""
+    if value is None or value == '':
+        return '—'
+    text = json.dumps(value,ensure_ascii=False)
+    return ''.join(ch if ch.isprintable()
+                   else ascii(ch)[1:-1] for ch in text)
+
+
+def changes(previous, candidate):
+    """Compare the fields editable by Core, keeping input order significant."""
+    for key, label in FIELDS.items():
+        if previous[key] != candidate[key]:
+            yield f'{label}    {display(previous[key])} → {display(candidate[key])}'
+    for role, title in STREAMS.items():
+        old, new = previous[role] or {}, candidate[role] or {}
+        for key, label in ROLES.items():
+            if old.get(key,'') != new.get(key,''):
+                yield f'{title} · {label}    {display(old.get(key))} → {display(new.get(key))}'
+
+
+def checklist(project, c, report):
+    check(report['config_sha256']==identity(c) and c['dataset']==project.dataset_id,
+          '设置已更改，请重新核对。','Settings changed. Review again.')
+    plan = report['window_review']
+    counts = plan['counts']
+    forecast = c['task']=='forecast'
+    origin = {'synthetic':'内置合成示例 / Synthetic demo',
+              'declared-synthetic':'文件声明合成 / Declared synthetic',
+              'unclassified':'来源未核实 / Unverified source'}[report['origin']]
+    lines = ['融训 · 训练前核对 / MotriLoom · Before training', origin,
+             '仅供本地检查，含列名。没有运行模型。 / Local review with column names. No model run.',
+             '', '1   要预测什么？ / What is the target?']
+    if forecast:
+        unit = c['primary']['units'].get(c['target'],unit_of(c['target']))
+        lines.append(f"预测 Forecast · {display(c['target'])} [{display(unit) if unit else '未知 Unknown'}]"
+                     f" · 向后 {plan['horizon']} 个保留行 / retained rows ahead")
+    else:
+        lines.append(f"分类标签 Class label · {display(c['target'])} · 取窗口末行 / last row in each window")
+    lines.append(f"没有目标的候选窗 Skipped missing targets {plan['dropped_targets']} · 不补标签 / no invented labels")
+    if project.meta.get('latest'):
+        lines.extend(['','与原运行相比 / Changes from saved run'])
+        diffs = list(changes(project.meta['config'],c))
+        lines.extend(diffs or ['任务页与时钟设置相同 / Same task and clock settings'])
+        lines.append('原配置 / Prior SHA-256   '+identity(project.meta['config']))
+
+    lines.extend(['','2   单位和时间对吗？ / Check units and clocks'])
+    for key, title in STREAMS.items():
+        mapping = c[key]
+        if not mapping:
+            continue
+        hz = report['rates'][key]['hz']
+        rate = f'{hz:g} Hz' if hz else '频率未知 / Rate unknown'
+        unit = mapping['time_unit']
+        lines.append(f"{title} · {display(mapping['time'])} [{unit}] · 估算 Estimated {rate}")
+        if unit_of(mapping['time']) not in TIME_SCALES and unit in TIME_SCALES:
+            lines.append('  表头未注明时间单位。请和记录说明核对秒或毫秒等单位。 / No clock unit in header. Check the source.')
+        if hz:
+            lines.append(f'  相邻行典型间隔 Typical interval ≈ {1000/hz:.5g} ms')
+        lines.append(f"  可见列 Visible {display(mapping.get('visible'))} · 未知 Unknown {report['visibility']['unknown'][key]}"
+                     f" · 迟到 Late {report['visibility']['late'][key]}")
+        if key=='secondary':
+            lines.append(f"  偏移 Offset {mapping['offset_ms']} ms · 最大帧龄 Max age {mapping['max_age_ms']} ms"
+                         f" · 未查询 Unqueried {report['unqueried']}")
+        for col in report['inputs']:
+            if col['stream']==key:
+                u = '未知 Unknown' if col['unit']=='unknown' else display(col['unit'])
+                lines.append(f"  输入 Input   {display(col['field'])} [{u}]")
+    lines.extend(['单位仅作说明，不转换输入数值。 / Input units are descriptive. No conversion.',
+                  '可见时间未知时不能判断实时性。 / Unknown visibility cannot establish real-time availability.',
+                  '', '3   如何隔离？ / How are groups separated?'])
+    primary=c['primary']
+    isolation=c['group']
+    lines.append(f"按 {ROLES[isolation]} {display(primary[isolation])} · 独立组 Groups {report['groups']} · split-v1")
+    for role,title in STREAMS.items():
+        mapping=c[role]
+        if mapping:
+            lines.append(title+' · '+' · '.join(ROLES[k]+' '+display(mapping.get(k))
+                                                for k in ('person','session','experiment')))
+    if not primary['person']:
+        lines.append('没有人员列，无法验证人员隔离。 / No person column. Subject separation is unverified.')
+    lines.extend([f"每窗 {plan['window']} 行，每次移动 {plan['stride']} 行 / Rows per window and stride",
+                  f"训练 / 验证 / 测试窗口 Train / Val / Test    {counts['train']} / {counts['validation']} / {counts['test']}",
+                  '先分组再取窗。重叠窗口不增加独立组数。 / Split first. Overlap adds no independent groups.',
+                  '仅比对完整相同的输入窗口，仍要核对人员身份。 / Exact windows only. Verify grouping independently.',
+                  '', '4   训练会怎样进行？ / What will training do?',
+                  f"模型 Model {display(c['model'])} · 设备 Device {display(c['device'])} · 种子 Seed {c['seed']}",
+                  f"最多 {c['epochs']} 轮，每轮遍历训练窗口。 / Up to {c['epochs']} passes over training windows.",
+                  f"每批最多 {c['batch']} 个窗口，更新一次权重。 / Up to {c['batch']} windows per update.",
+                  f"学习率 Learning rate {c['learning_rate']} · 控制每次更新幅度 / controls update size",
+                  f"验证连续 {c['patience']} 轮无改善会早停。 / Early stop after {c['patience']} unimproved validation rounds.",
+                  f"时间预算 {c['budget_seconds']} 秒，在轮次边界检查。 / Budget in seconds, checked between epochs.",
+                  '仅用训练集拟合标准化。 / Standardize from training data only.' if c['scale']=='standard'
+                  else '不做标准化。 / No standardization.',
+                  '最终测试留到模型选定后。 / Reserve the test set until model selection.',
+                  '', '配置 / Config SHA-256   '+report['config_sha256']])
+    if plan['issues']:
+        lines[0:0] = [WINDOW_HINTS[code] for code in plan['issues']]+['']
+    return '\n'.join(lines)+'\n'
+
+
+def export_text(folder, text):
+    check(not str(folder).startswith(('\\\\','//')) and not folder.is_symlink() and
+          not folder.is_junction() and folder.is_dir(),
+          '请选择本地目录。','Select a local directory.')
+    path=local_file(folder,new_id('MotriLoom-check')+'.txt')
+    with path.open('x',encoding='utf-8-sig',newline='\n') as out:
+        out.write(text)
+    return path

@@ -11,16 +11,22 @@ for key in ('OMP_NUM_THREADS','MKL_NUM_THREADS','OPENBLAS_NUM_THREADS','NUMEXPR_
 
 
 def main():
-    from motriloom.core_local import install,setup_cpu,site,inspect_project
+    from motriloom.core_local import install,setup_cpu,site,inspect_project,restore_draft
     args=sys.argv[1:]
-    if args[:1]==['inspect']:
+    if args and args[0] in ('inspect','inspect-draft','checklist','checklist-draft'):
         from motriloom.common import Problem
         from motriloom.project import Project
         try:
             if len(args)!=2:
                 raise Problem('请选择一个项目目录。','Choose one project directory.')
-            result=inspect_project(Project(Path(args[1])))[1]
-            print(json.dumps(result,ensure_ascii=False,allow_nan=False))
+            inspect=restore_draft if args[0].endswith('-draft') else inspect_project
+            project=Project(Path(args[1]))
+            c,result=inspect(project)
+            if args[0].startswith('checklist'):
+                from motriloom.checklist import checklist
+                print(checklist(project,c,result),end='')
+            else:
+                print(json.dumps(result,ensure_ascii=False,allow_nan=False))
         except (ValueError,OSError,KeyError,TypeError) as exc:
             message=str(exc) if isinstance(exc,Problem) else '无法检查项目，请检查文件。 / Check project files.'
             print(json.dumps({'error':message},ensure_ascii=False),file=sys.stderr)

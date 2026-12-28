@@ -9,7 +9,7 @@ import subprocess
 import sys
 import tempfile
 
-from . import ROOT
+from . import ROOT, __version__
 from .align import align, clock_columns, index_rows, split_groups
 from .common import Problem,check,hash_file,local_file,new_id,read_json,save,identity
 from .project import Project
@@ -133,7 +133,7 @@ def review_clocks(project, primary, secondary):
 
 
 def inspect_project(project,config=None):
-    c=config or project.meta.get("config") or project.defaults()
+    c=config if config is not None else current_config(project)
     check(c['dataset']==project.dataset_id,'数据已更改，请重新确认。','Review changed records.')
     # Review structural eligibility only. No test metrics, model fitting, or label approval here.
     validate('run',{**c,'confirmed':True})
@@ -144,6 +144,9 @@ def inspect_project(project,config=None):
           'matched':a['matched'],'missing':a['missing_values'],'late':a['late'],
           'unknown_visibility':a['unknown'],'missing_labels':a['unlabelled']}
     info['window_review'] = review_windows(groups, parts, cols, c)
+    info['config_sha256'] = identity(c)
+    info['settings'] = {k:c[k] for k in ('task','target','model','device','seed','epochs','batch',
+                                        'learning_rate','scale','missing','sample_ms','max_gap_ms')}
     info.update(rule="split-v1",isolation=c["group"],dataset=project.dataset_id,
                 clocks={k:{field:c[k].get(field,"") for field in ("file","time","time_unit","visible","person","session","experiment")}
                         for k in ("primary","secondary") if c[k]},
@@ -154,3 +157,109 @@ def inspect_project(project,config=None):
         visual=a.get("visual_"+name,0)
         info["visibility"][name]=dict(primary=a[name]-visual,secondary=visual)
     return c,info
+
+
+DRAFT_FILE = 'review-draft.json'
+
+
+def current_config(project):
+    """The project and the selected run must describe exactly the same settings."""
+    c = project.meta.get('config')
+    if not project.meta.get('latest'):
+        return c or project.defaults()
+    frozen = read_json(local_file(project.run(), 'config.json'), 2_000_000)
+    validate('run', frozen)
+    check(identity(c) == identity(frozen) and frozen['dataset'] == project.dataset_id,
+          '项目和运行配置不一致，请恢复完整项目副本。',
+          'Run settings differ. Restore the complete project.')
+    return frozen
+
+
+def check_current(project):
+    project.verify()
+    disk = read_json(project.file, 2_000_000)
+    check(disk.get('latest') == project.meta['latest'] and
+          identity(disk.get('config')) == identity(project.meta['config']) and
+          disk.get('files') == project.meta['files'] and disk.get('options') == project.meta['options'],
+          '项目已变化，请重开后再预览。','Project changed. Reopen before reviewing.')
+    if project.meta['latest']:
+        current_config(project)
+    else:
+        check(identity(disk)==identity(project.meta),'请重新打开项目。','Reopen the project.')
+
+
+def draft_record(project, c, report):
+    return dict(schema='motriloom.review-draft/1', app=__version__,
+                parent_run=project.meta['latest'], parent_sha256=identity(project.meta['config']),
+                config=c, config_sha256=identity(c), review_sha256=identity(report),
+                window_review=report['window_review'])
+
+
+def save_review(project, c):
+    """A subsequent preview must not replace the review belonging to an earlier run."""
+    check_current(project)
+    validate('run', c)
+    _, report = inspect_project(project, c)
+    if project.meta['latest']:
+        save(local_file(project.path,DRAFT_FILE), draft_record(project,c,report))
+    else:
+        save(local_file(project.path,'split-review.json'),report)
+        old = project.meta['config']
+        project.meta['config'] = c
+        try:
+            project.save()
+        except Exception:
+            project.meta['config'] = old
+            raise
+    return report
+
+
+def has_draft(project):
+    try:
+        record = read_json(local_file(project.path, DRAFT_FILE), 2_000_000)
+        return record['parent_run'] == project.meta['latest']
+    except (ValueError, KeyError, TypeError, RecursionError, OSError):
+        return False
+
+
+def restore_draft(project):
+    """Recompute eligibility. A draft never restores a checkpoint or approves a run."""
+    check(project.meta.get('latest'),
+          '还没有运行记录，请用「继续项目」打开已保存的预览。',
+          'No run yet. Use Reopen project to return to the preview.')
+    check_current(project)
+    parent = project.meta['config']
+    path = local_file(project.path,DRAFT_FILE)
+    check(path.exists(),'尚未保存新草稿，请先预览修改。','No draft yet. Preview changes first.')
+    try:
+        d = read_json(path, 2_000_000)
+        check(d['parent_run'] == project.meta['latest'] and d['parent_sha256'] == identity(parent),
+              '草稿属于较早的运行，请从当前运行重新预览。',
+              'Earlier run. Start a new preview from the current run.')
+        c = d['config']
+        validate('run', c)
+        check(d['schema']=='motriloom.review-draft/1' and d['config_sha256']==identity(c),
+              '草稿配置已变化，请重新预览。','Draft settings changed. Preview again.')
+        # Hidden training parameters cannot be modified by opening a draft.
+        editable = {'primary','secondary','window','stride','task','target','group','device','model'}
+        check(c['device']=='cpu' and c['model']=='linear' and
+              all(c[k]==parent[k] for k in parent.keys()-editable),
+              '草稿包含无法在任务页确认的修改。','Draft contains unsupported changes.')
+        for role in ('primary','secondary'):
+            original, proposed = parent[role], c[role]
+            allowed = {'time','time_unit','person','session','experiment','visible','features'}
+            check((original is proposed is None) or (original and proposed and
+                  {k:v for k,v in original.items() if k not in allowed} ==
+                  {k:v for k,v in proposed.items() if k not in allowed}),
+                  '草稿的来源或对齐参数已变。','Draft source or alignment settings changed.')
+        _, report = inspect_project(project,c)
+        check(identity(d)==identity(draft_record(project,c,report)),
+              '草稿和当前版本的检查结果不一致，请重新预览。',
+              'Draft or inspection changed. Preview again.')
+        report['draft_of_run'] = d['parent_run']
+        return c, report
+    except Problem:
+        raise
+    except (OSError, KeyError, ValueError, TypeError, AttributeError, RecursionError) as error:
+        raise Problem('草稿文件有误，请用「继续项目」打开原运行。',
+                      'Invalid draft. Reopen the original project.') from error
