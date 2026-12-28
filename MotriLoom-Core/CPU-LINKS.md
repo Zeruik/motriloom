@@ -1,10 +1,10 @@
 # 可选 CPU 组件 · 官方下载索引
 
-仅用于 0.1.3 的 64 位 CPython 3.12。基础导入与检查不需要这些文件。请在获准联网的设备上点击对应系统的 13 个文件链接，将所有文件保存在一个新文件夹里。不解压，不双击，不把不同平台混放，不添加项目数据。下载时保留完整文件名，注意 torch 的 +cpu 和浏览器自动添加的编号。
+仅用于 0.1.4 的 64 位 CPython 3.12。基础导入与检查不需要这些文件。请在获准联网的设备上点击对应系统的 13 个文件链接，将所有文件保存在一个新文件夹里。不解压，不双击，不把不同平台混放，不添加项目数据。下载时保留完整文件名，注意 torch 的 +cpu 和浏览器自动添加的编号。
 
 进入训练页，点击「选择已核验的离线依赖文件夹」。应用会用内置清单复核全部文件的 SHA-256，校验失败不安装。安装只写入当前程序副本。链接失效时请停下，勿用相近版本顶替。安装包可能较大，使用网络前请确认允许下载。仅供本机独立获取，勿将这些库打包转发。
 
-These optional downloads come directly from the locked publisher URLs. Keep all 13 wheels for one platform in a new folder, then select it in Train. Files are verified before local installation. Linux training remains unverified.
+These optional downloads come directly from the locked publisher URLs. Keep all 13 wheels for one platform in a new folder, then select it in Train. Files are verified before local installation. Debian 13 CPU training was verified in a separate source copy.
 
 在 Windows 可选择下载，也可请管理员在获准的设备上按锁文件准备。文件夹就是本机离线缓存，可供同一机器的下一份程序副本再次校验。勿把缓存放入软件发布包。基础检查不需联网。
 

@@ -1,16 +1,16 @@
 ![MotriLoom](motriloom.svg)
 
-# MotriLoom Core · 融训 0.1.3
+# MotriLoom Core · 融训 0.1.4
 
 **MIT 源码预览 · MIT source preview**
 
-用虚构的传感器和视觉特征表练习分组、时间对齐、离线训练和模型回读。软件不连接设备，不下发控制指令。这个版本新增第一课、官方依赖下载表、内存不足时的恢复步骤和校验清单。训练算法沿用 0.1.2。
+用合成的传感器和视觉特征表练习分组、时间对齐、训练和模型回读。0.1.4 分块准备窗口，训练中可检查内存和停止请求。打开原项目就能看到已保存的轮数。全程离线分析，不连接设备。
 
-Learn grouped splits, timing and offline model evaluation with fictional sensor and visual feature tables. No device control. This documentation-focused preview adds a first lesson, pinned dependency links, memory recovery steps and checksums. Training code is unchanged from 0.1.2.
+Practice grouping, alignment and offline training with synthetic sensor and visual features. Version 0.1.4 prepares windows in blocks, checks for low memory and stop requests during training, and shows completed epochs when you reopen a stopped project. No device control or bundled runtime.
 
 ## 第一课 · Start here
 
-[固定版本 ZIP](https://github.com/Zeruik/motriloom/archive/refs/tags/v0.1.3.zip) · [tar.gz](https://github.com/Zeruik/motriloom/archive/refs/tags/v0.1.3.tar.gz) · [中文教师指南](MotriLoom-Core/FIRST-LESSON.md) · [Bilingual guide](MotriLoom-Core/README.md)
+[固定版本 ZIP](https://github.com/Zeruik/motriloom/archive/refs/tags/v0.1.4.zip) · [tar.gz](https://github.com/Zeruik/motriloom/archive/refs/tags/v0.1.4.tar.gz) · [中文教师指南](MotriLoom-Core/FIRST-LESSON.md) · [Bilingual guide](MotriLoom-Core/README.md)
 
 1. 完整解压，打开 MotriLoom-Core 里的 First-Lesson.html。离线阅读无需 Python。运行应用需要本机已有 CPython 3.12 和 Tk。Windows 还需 Python 启动器。
    Extract the entire archive. Open First-Lesson.html in a browser for offline instructions. The application requires local CPython 3.12 and Tk, plus the Python launcher on Windows.
@@ -21,13 +21,24 @@ Learn grouped splits, timing and offline model evaluation with fictional sensor 
 4. 需要训练时才使用 [可选 CPU 下载表](MotriLoom-Core/CPU-LINKS.md)。仅在授权联网时自行下载对应平台 13 个文件，保存到同一文件夹，再在训练页选取。需要 pip。程序按锁定哈希检查并在副本内离线安装。无自动下载或系统级安装。
    For optional training, choose the 13 wheels for your platform and keep them together. Select the folder in Train. Installation uses pip, checks pinned hashes and stays inside the application copy.
 
+## 内存不足时 · If memory runs low
+
+等程序显示已停止，再关闭窗口。等内存充足后，点「继续项目」选择原来的 project.motriloom，再点「开始或恢复线性基线」。例如显示已保存 1 轮，第 2 轮会从头计算。若已完成训练，只需重试尚未完成的导出或回读。请保留整个项目文件夹。
+
+Wait for the stopped status. When memory is available, reopen the original project.motriloom and choose Start or resume. With one saved epoch, training repeats epoch two from the beginning. After training, retry only the pending export or verification. Keep the whole project folder.
+
+启动 CPU 工作前要求至少 1.25 GiB 可用内存。训练时检查 512 MiB 余量，大数组分配前另计窗口空间。1 MiB 预算仅限制归一化的两块主要临时数组，完整输入和结果仍占内存。解析和单批计算期间停止可能需要等待。
+
+CPU operations require at least 1.25 GiB available at startup. Training checks a 512 MiB reserve plus space for upcoming window allocations. The 1 MiB scratch budget covers the two main normalization buffers only. Input and output arrays still consume memory. Parsing and individual batches can delay cancellation.
+
 ## 实测与限制 · Evidence and limits
 
-- **Windows**　0.1.3 源码的安装入口和合成示例使用自动化 Tk 控件验收。0.1.2 的本地测试副本曾用 6 个合成主体完成 CPU 三轮训练、暂停与恢复。低内存拦截导出后，重新打开项目完成留出评估、导出及独立回读。固定探针差为 0，仅说明回读一致。没有人工双击或干净虚拟机验收。
-- **Debian 13 x86-64**　0.1.2 源码在托管虚拟显示下使用 CPython 3.12.16、Tk 9.0.5，验证了用户目录安装、MotriLoom.sh 窗口、内置例与独立检查。手工按清单移除时保留了独立项目和新增文件。Linux 便携包、CPU 训练和实体机均未验。
-- **跨工具**　0.1.2 用 [Kinet 合成样例](https://github.com/Zeruik/Kinet/blob/41ad33527303bb91d1bd7285a3f1f6a3f241a5f9/examples/figure-eight.csv) 转换为共同时钟双表，405 条观测与 205 条视觉记录产生 400 次匹配。比较前必须逐组核对，不能直接沿用分数。
+以下测试使用与此预览相同的四个改动模块和合成数据。结果只验证流程。 / Tests used the same four updated modules and synthetic records. They measure workflow correctness only.
 
-Windows 0.1.3 checks used automated Tk controls. Earlier Windows 0.1.2 synthetic tests covered CPU checkpoint recovery and export after a low-memory stop. The matching probe only verifies reload consistency. The Debian 13 test used 0.1.2 source on a virtual display, with manual removal. No new training, manual double-click, clean Windows VM, Linux training or portable Linux validation. Check split membership before comparing evaluations across tools.
+- **Windows**　12 组合成记录、64 步窗口、步长 1，按旧新新旧顺序各用独立进程。968 个窗口的特征、标签、引用和划分摘要一致。准备阶段平均进程峰值工作集从 53.51 降至 47.38 MiB。第 2 轮第 8 批后注入低内存读数，Tk 自动重开确认第 1 轮已保存。Windows 本机续训、人工双击与干净虚拟机待验。
+  Two fresh processes per version averaged 53.51 and 47.38 MiB peak working set during preparation. All 968 windows matched across versions. These small runs do not measure training memory. Automated Tk reopening confirmed one epoch saved after an injected low-memory reading in epoch two. Windows continuation, manual launch and clean VM checks remain pending.
+- **Debian 13 x86-64**　用户目录安装、虚拟显示下启动与 Tk 示例通过。独立源码副本使用锁定 CPU 扩展，种子 42，批量 32，3 轮。第 2 轮中断后重算与连续训练的逐轮损失、验证值和导出权重一致，独立回读最大绝对差均为 0。12 人员组隔离为 8/2/2，2136 条可见时间未知。未验证安装副本完整图形训练流程或实体 Linux 桌面。
+  User installation and Tk review ran on a virtual display. Separate source workers used locked CPU dependencies, seed 42 and batches of 32. Restarting after simulated pressure during epoch two matched all three epochs of uninterrupted training, including validation losses and exported weights. Both reload probes had zero absolute error. Visibility was unknown for 2,136 records. Full installed GUI training and physical Linux desktops remain unverified.
 
 ## 校验与许可 · Verification and licensing
 

@@ -62,3 +62,34 @@ TEXT={
 'memory':'可用内存过低，已安全停止 / Low memory. Stopped safely',
 'interrupted':'上次运行中断，可恢复 / Interrupted. Resume available',
 'finished':'已完成 / Complete','failed':'运行失败 / Failed'}
+
+
+def recovery_text(run, state):
+    if state not in ('memory','stopped','interrupted'):
+        return TEXT[state]
+    file = run/'state.json'
+    done = len(read_json(file)['history']) if file.exists() else 0
+    why = {'memory':'内存不足 / Low memory', 'stopped':'已停止 / Stopped',
+           'interrupted':'已中断 / Interrupted'}[state]
+    return f'{why} · 已保存 {done} 轮，稍后继续 / {done} saved, retry later'
+
+
+class Cancelled(Exception):
+    pass
+
+
+def guard(run, work, available=memory):
+    """Protect the last committed epoch, including cancellation during preparation."""
+    def poll(needed=0):
+        if (run/'stop').exists():
+            raise Cancelled
+        if available() < RESERVE + needed:
+            raise MemoryError
+
+    try:
+        return work(poll)
+    except (Cancelled, MemoryError) as error:
+        state = run/'state.json'
+        epoch = len(read_json(state)['history']) if state.exists() else 0
+        mark(run,'stopped' if isinstance(error, Cancelled) else 'memory',epoch)
+        return {'finished':False}

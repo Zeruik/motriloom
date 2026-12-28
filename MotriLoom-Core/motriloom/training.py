@@ -1,5 +1,5 @@
 import time
-from .control import boundary, mark
+from .control import boundary, mark, guard
 import torch
 from safetensors.torch import save as pack,load_file
 from .common import save,read_json,atomic,check,identity,hash_file
@@ -7,8 +7,12 @@ from .registry import registry
 from .windows import prepare
 
 def train(project,run,emit):
+    return guard(run, lambda poll: _train(project,run,emit,poll))
+
+
+def _train(project,run,emit,poll):
     c=read_json(run/'config.json')
-    data,a=prepare(project,c)
+    data,a=prepare(project,c,poll=poll)
     save(run/'data-card.json',a)
     labels=a['labels']
     spec=dict(schema='motriloom.model/1',model=c['model'],features=len(a['mean']),hidden=c['hidden'],
@@ -44,7 +48,9 @@ def train(project,run,emit):
             return {'finished':False}
         model.train()
         total=0
-        for b in torch.randperm(len(x),generator=torch.Generator().manual_seed(c['seed']+epoch)).split(c['batch']):
+        order = torch.randperm(len(x),generator=torch.Generator().manual_seed(c['seed']+epoch))
+        for index, b in enumerate(order.split(c['batch'])):
+            if index % 8 == 0:poll()
             model.zero_grad(set_to_none=True)
             loss=loss_fn(model(x[b]),y[b])
             check(torch.isfinite(loss).item(),'请降低学习率或启用标准化。','Lower learning rate or normalize inputs.')
@@ -53,6 +59,7 @@ def train(project,run,emit):
             with torch.no_grad():
                 for p in model.parameters():p.add_(p.grad,alpha=-c['learning_rate'])
             total+=float(loss.detach())*len(b)
+        poll()
         model.eval()
         with torch.no_grad():
             val=float(loss_fn(model(vx),vy))

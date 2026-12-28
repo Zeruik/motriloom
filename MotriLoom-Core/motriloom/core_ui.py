@@ -9,7 +9,7 @@ from . import ROOT
 from .common import Problem,check,new_id,read_json
 from .project import Project
 from .core_local import install,imported,inspect_project,site,NOTICE,CPU_NOTE
-from .control import TEXT,phase
+from .control import TEXT,phase,recovery_text
 
 NAVY='#102B45'
 MINT='#38CFA3'
@@ -254,7 +254,7 @@ class Studio:
             self.config=c
             state=phase(self.run,False)
             self.tabs.select(4 if state=='finished' else 3)
-            self.status.set(TEXT[state])
+            self.status.set(recovery_text(self.run,state))
 
     def draw(self,tab,features):
         self.preview.delete('all')
@@ -380,7 +380,7 @@ class Studio:
         elif self.op=='cpu':self.status.set('已完成离线安装 / Installed locally')
         elif self.op=='train':
             state=phase(self.run,False)
-            self.status.set(TEXT[state])
+            self.status.set(recovery_text(self.run,state))
             if state=='finished':self.tabs.select(4)
         else:
             name='model-card.json' if self.op=='export' else 'verification.json'
