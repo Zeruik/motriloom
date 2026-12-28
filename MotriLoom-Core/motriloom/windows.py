@@ -1,4 +1,3 @@
-import numpy as np
 from collections import Counter
 from .align import align
 from .common import check,identity
@@ -12,6 +11,7 @@ SCRATCH = 1024**2
 
 def normalize(raw, stats, standard, poll, budget):
     """Reuse each float64 row for its float32 values and float32 presence mask."""
+    import numpy as np
     f = raw.shape[-1]
     rows = raw.reshape(-1, f)
     # Reserve a leading row for the running sum across block boundaries.
@@ -67,7 +67,72 @@ def normalize(raw, stats, standard, poll, budget):
     return raw.view(np.float32), stats
 
 
+MAX_SCALARS = 8_000_000
+
+
+def window_indices(seq, width, stride, horizon, audit, poll=None):
+    """One sequence, retained sample order. The target must be in the same block."""
+    for step, i in enumerate(range(width - 1, len(seq) - horizon, stride)):
+        if poll is not None and step % 256 == 0:
+            poll(0)
+        end = seq[i + horizon]
+        if seq[i - width + 1].block != end.block:
+            audit['cross_gap'] += 1
+        elif end.label is None:
+            audit['dropped_targets'] += 1
+        else:
+            yield i, end
+
+
+def review_windows(groups, parts, columns, c):
+    """Count eligible windows without tensors, fitting, evaluation or held-out label names."""
+    width, stride = c['window'], c['stride']
+    horizon = c['horizon'] if c['task'] == 'forecast' else 0
+    counts = dict(train=0, validation=0, test=0)
+    audit = dict(cross_gap=0, dropped_targets=0)
+    absent = set(range(len(columns)))
+    train_labels = set()
+    unseen = False
+    # Establish label coverage on training windows before evaluating compatibility.
+    for part in counts:
+        for group, seq in groups.items():
+            if parts[group] != part:
+                continue
+            next_row = 0
+            for i, end in window_indices(seq, width, stride, horizon, audit):
+                counts[part] += 1
+                if part == 'train':
+                    if absent:
+                        # Inspect each included training row at most once, even with overlap.
+                        for j in range(max(next_row, i-width+1), i+1):
+                            absent = {k for k in absent if seq[j].inputs[k] is None}
+                            if not absent:
+                                break
+                        next_row = i+1
+                    if not horizon and len(train_labels) <= 128:
+                        train_labels.add(end.label)
+                elif not horizon and end.label not in train_labels:
+                    unseen = True
+
+    issues = []
+    if not all(counts.values()):
+        issues.append('empty')
+    if sum(counts.values()) * width * len(columns) > MAX_SCALARS:
+        issues.append('budget')
+    if counts['train']:
+        if absent:
+            issues.append('missing_input')
+        if not horizon:
+            if not 2 <= len(train_labels) <= 128:
+                issues.append('classes')
+            elif unseen:
+                issues.append('unseen')
+    return dict(window=width, stride=stride, horizon=horizon, counts=counts,
+                issues=issues, missing_training_inputs=sorted(absent) if counts['train'] else [], **audit)
+
+
 def prepare(project,c,*,poll=lambda needed: None, budget=SCRATCH):
+    import numpy as np
     poll(0)
     validate('run',c)
     check(c['dataset']==project.dataset_id,'原件有变化','Dataset changed')
@@ -77,21 +142,16 @@ def prepare(project,c,*,poll=lambda needed: None, budget=SCRATCH):
     bins={k:[] for k in ('train','validation','test')}
     origins={}
     count=0
+    a['cross_gap']=0
     for g,seq in groups.items():
-        for step, i in enumerate(range(w-1,len(seq)-h,c['stride'])):
-            if step % 256 == 0:poll(0)
-            end=seq[i+h]
-            if seq[i-w+1].block!=end.block:continue
-            if end.label is None:
-                a['dropped_targets']+=1
-                continue
+        for i, end in window_indices(seq, w, c['stride'], h, a, poll):
             points=seq[i-w+1:i+1]
             x=[p.inputs for p in points]
             key=identity(x)
             part=parts[g]
             check(origins.setdefault(key,part)==part,'跨集合出现相同输入窗口，请核对重复记录。','Duplicate window across splits.')
             count+=w*len(cols)
-            check(count<=8000000,'请增大步长或缩短窗口。','Increase stride or shorten the window.')
+            check(count<=MAX_SCALARS,'请增大步长或缩短窗口。','Increase stride or shorten the window.')
             bins[part].append(((seq,i),end.label,[points[0].sample,points[-1].sample,end.sample,points[-1].matched]))
     check(all(bins.values()),'有集合没有有效窗口，请缩短窗口并检查目标。','Empty split. Shorten the window or check targets.')
     labels=[] if h else sorted({b[1] for b in bins['train']})

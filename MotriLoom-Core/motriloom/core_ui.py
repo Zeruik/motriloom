@@ -16,6 +16,14 @@ NAVY='#102B45'
 MINT='#38CFA3'
 PAPER='#F5F8FA'
 
+WINDOW_HINTS = {
+    'empty': '有集合没有窗口。请在第 3 步缩短窗口，检查间断和目标。 / Empty split. Check window, gaps and targets in step 3.',
+    'classes': '训练窗口需覆盖 2–128 类，请检查标签和步长。 / Check labels and stride. Training requires 2–128 classes.',
+    'unseen': '训练窗口未覆盖所有类别，请核对标签或补充独立训练记录。 / Check labels or add independent training data.',
+    'missing_input': '某输入在训练窗口中全为空，请核对字段及可见时间。 / Check inputs and visibility in training windows.',
+    'budget': '窗口总量过大，请增大步长或缩短窗口。 / Increase stride or shorten the window.',
+}
+
 
 def child(*args):
     return [sys.executable,'-I','-S','-B',str(ROOT/'core.py'),*map(str,args)]
@@ -119,13 +127,22 @@ class Studio:
         self.task.pack(side='left')
         self.target=ttk.Combobox(row,state='readonly',width=20)
         self.target.pack(side='right')
-        label(p,'选择输入列，右上角选择目标。分类输入不能含标签。 / Select inputs and a target.')
+        options=ttk.Frame(p)
+        options.pack(fill='x',pady=4)
+        self.window=tk.StringVar(value='12')
+        self.stride=tk.StringVar(value='2')
+        for label_text, variable in [('窗口行数 Window',self.window),('每次移动 Stride',self.stride)]:
+            ttk.Label(options,text=label_text).pack(side='left')
+            ttk.Spinbox(options,from_=1,to=256,width=4,textvariable=variable).pack(side='left',padx=5)
+            variable.trace_add('write',lambda *_:self.invalidate())
+        ttk.Label(options,text='输入列 ↓ / Inputs ↓').pack(side='right')
         self.inputs=tk.Listbox(p,selectmode='multiple',exportselection=False,height=4,fg=NAVY,bg='white',
                                selectbackground=NAVY,selectforeground='white',borderwidth=0)
         self.inputs.pack(fill='both',expand=True)
         self.aux_inputs=tk.Listbox(p,selectmode='multiple',exportselection=False,height=3)
         self.aux_inputs.bind('<<ListboxSelect>>',lambda _:self.invalidate())
-        self.accept=ttk.Checkbutton(p,text='已核对目标、分组和时间  /  Confirm labels, groups and clocks',variable=self.confirm)
+        self.accept=ttk.Checkbutton(p,text='已核对目标、分组和时间  /  Confirm labels, groups and clocks',variable=self.confirm,
+                                    command=lambda:None if self.confirm.get() else self.invalidate())
         self.accept.pack(anchor='w')
         button(p,'review','预览划分  /  Preview group split',self.review,True)
         p=pages[3]
@@ -190,6 +207,7 @@ class Studio:
         training=active and self.op=='train'
         for key,b in self.buttons.items():
             state=(training if key in ('pause','stop') else not active)
+            if key=='train' and not self.config:state=False
             b.configure(state='normal' if state else 'disabled')
         for i in range(5):
             enabled=not active or i==self.tabs.index('current')
@@ -224,11 +242,14 @@ class Studio:
             self.status.set('训练完成，未找到导出报告。 / Training complete. No saved report.')
 
     def invalidate(self):
+        if self.config:
+            self.status.set('设置已更改，请重新核对并预览。 / Review changes before training.')
         self.clear_report()
         self.confirm.set(False)
         self.config=None
         self.run=None
         self.audit.configure(text='')
+        self.buttons['train'].configure(state='disabled')
 
     def demo(self):
         parent=pick_folder('选择保存位置 / Save lesson')
@@ -297,6 +318,8 @@ class Studio:
                 if f in aux['features']:self.aux_inputs.selection_set('end')
             self.aux_inputs.pack(fill='x',before=self.accept)
         else:self.preview.pack(fill='x',before=self.buttons['inspect'])
+        self.window.set(str(c['window']))
+        self.stride.set(str(c['stride']))
         self.task.current(int(c['task']=='forecast'))
         self.target.configure(values=tab.fields)
         self.target.set(c['target'])
@@ -313,6 +336,7 @@ class Studio:
             state=phase(self.run,False)
             self.tabs.select(4 if state=='finished' else 3)
             self.status.set(recovery_text(self.run,state))
+            self.refresh()
             if state=='finished':self.load_report()
 
     def draw(self,tab,features):
@@ -366,22 +390,43 @@ class Studio:
             names=self.project.table(aux['file']).fields
             aux['features']=[names[i] for i in self.aux_inputs.curselection()]
             c['secondary']=aux
+        for key,field in [('window',self.window),('stride',self.stride)]:
+            value=field.get().strip()
+            check(1<=len(value)<=3 and value.isascii() and value.isdecimal() and 1<=int(value)<=256,
+                  '窗口和步长请填 1–256 的整数。','Use whole numbers from 1 to 256 for window and stride.')
+            c[key]=int(value)
         _,r=inspect_project(self.project,c)
         from .common import save
         save(self.project.path/'split-review.json',r)
         if not self.project.meta.get('latest'):
             self.project.meta['config']=c
             self.project.save()
+        plan=r['window_review']
+        n=plan['counts']
+        totals=f"{n['train']} / {n['validation']} / {n['test']}"
+        if plan['issues']:
+            self.invalidate()
+            reason=plan['issues'][0]
+            hint=WINDOW_HINTS[reason]
+            if reason=='missing_input':
+                column=r['inputs'][plan['missing_training_inputs'][0]]
+                hint+=f" {column['stream']} · {column['field'][:40]}"
+            if reason=='empty' and (plan['cross_gap'] or plan['dropped_targets']):
+                hint+=f" 跨间断 Gaps {plan['cross_gap']} · 缺目标 No target {plan['dropped_targets']}"
+            self.status.set(f"训练/验证/测试 Train/Val/Test {totals} · "+hint)
+            self.tabs.select(2)
+            return
         late=r['visibility']['late']
         unknown=r['visibility']['unknown']
         self.audit.configure(text=f"主表 / 视觉 Primary / Visual · 迟到 Late {late['primary']} / {late['secondary']} · 未知 Unknown {unknown['primary']} / {unknown['secondary']}\n"
                              f"split-v1 · {c['group']} · {r['groups']} 独立组 / groups · 先分组再开窗。外部划分须逐组核对。\n"
-                             f"视觉行 / Visual rows {r['secondary_rows']} · 未查询 / Unqueried {r['unqueried']} · split-review.json")
+                             f"窗口数 Train/Val/Test {totals} · 窗口 {c['window']} · 步长 {c['stride']} · split-review.json")
         self.clear_report()
         self.config=c
         self.run=None
+        self.refresh()
         s=r['split_sequences']
-        self.status.set(f"训练 / 验证 / 测试  {s['train']} / {s['validation']} / {s['test']} 条序列   ·   {r['matched']} 条视觉匹配   ·   缺失 {r['missing']}   ·   迟到 Late {r['late']} · 未知 Unknown {r['unknown_visibility']} · 不证明实时性")
+        self.status.set(f"训练 / 验证 / 测试  {s['train']} / {s['validation']} / {s['test']} 条序列   ·   {r['matched']} 条视觉匹配   ·   未查询 Unqueried {r['unqueried']} / {r['secondary_rows']}   ·   缺失 {r['missing']}   ·   迟到 Late {r['late']} · 未知 Unknown {r['unknown_visibility']} · 不证明实时性")
         self.tabs.select(3)
 
     def components(self):

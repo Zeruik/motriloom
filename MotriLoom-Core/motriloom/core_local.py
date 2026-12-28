@@ -14,6 +14,7 @@ from .align import align, clock_columns, index_rows, split_groups
 from .common import Problem,check,hash_file,local_file,new_id,read_json,save,identity
 from .project import Project
 from .registry import validate
+from .windows import review_windows
 
 BASIC={'.csv','.tsv','.jsonl','.ndjson'}
 NOTICE='基础版支持 CSV、TSV 和 JSONL。视频与 Qt 不随包提供，请导入带时间戳的视觉特征表。 / Video and Qt are separate. Import timestamped features.'
@@ -134,7 +135,7 @@ def review_clocks(project, primary, secondary):
 def inspect_project(project,config=None):
     c=config or project.meta.get("config") or project.defaults()
     check(c['dataset']==project.dataset_id,'数据已更改，请重新确认。','Review changed records.')
-    # Review the clocks only. No test metrics, model fitting, or label approval here.
+    # Review structural eligibility only. No test metrics, model fitting, or label approval here.
     validate('run',{**c,'confirmed':True})
     groups,parts,cols,a=align(project,c)
     split=dict(Counter(parts.values()))
@@ -142,6 +143,7 @@ def inspect_project(project,config=None):
           'split_sequences':split,'inputs':cols,'rates':a['time_profiles'],
           'matched':a['matched'],'missing':a['missing_values'],'late':a['late'],
           'unknown_visibility':a['unknown'],'missing_labels':a['unlabelled']}
+    info['window_review'] = review_windows(groups, parts, cols, c)
     info.update(rule="split-v1",isolation=c["group"],dataset=project.dataset_id,
                 clocks={k:{field:c[k].get(field,"") for field in ("file","time","time_unit","visible","person","session","experiment")}
                         for k in ("primary","secondary") if c[k]},
