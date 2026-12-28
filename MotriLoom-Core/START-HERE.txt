@@ -60,11 +60,27 @@ Wait for the stopped status. When memory is available, reopen the original proje
 
 CPU operations require at least 1.25 GiB available at startup. Training checks a 512 MiB reserve plus space for upcoming window allocations. The 1 MiB scratch budget covers the two main normalization buffers only. Input and output arrays still consume memory. Parsing and individual batches can delay cancellation.
 
+## 核对双表时间 · Check both clocks
+
+点「核对时间与分组」后，先看提示中的主表或视觉表，再核对记录序号。序号从第 1 条数据算起，不含表头。举例来说，视觉表第 3 条可见时间无效时，核对选中的列和单位，再检查原始副本的第 3 条数据。时间列名带有明确的单位时，请选相同单位。不要为通过检查而删除未知时间或补造时间戳。
+
+Check the table and record number in the message. Records start at 1 after the header. For an invalid visibility time in visual record 3, check the selected column, its unit and the third data record. Match any explicit time unit in the header. Keep unknown times unknown.
+
+如果每次实验都从零计时，请在两张表上都选择实验组列。人员、会话和实验组共同识别一条序列。共同序列只表示两张表有相同的分组编号，是否有可用视觉记录还要在任务页确认后查看。每条序列只有一帧时无法估计频率。一个人有多次实验仍只算一个独立人员组。
+
+When clocks reset between experiments, select the experiment column in both tables. A shared sequence means the group keys match. Review actual frame matches after confirming the task. A single frame per sequence has no measurable rate. Multiple experiments from one person still count as one independent person.
+
+## 重开已有报告 · Read saved results
+
+点「继续项目」打开已完成导出的 project.motriloom。第五步自动显示最近一次运行中保存的留出测试和基线。看报告无需 CPU 扩展，也无需再次测试。勾选「指标明细」查看分类样本数、精确率、召回率、F1 和混淆矩阵，或查看预测误差说明。历史回读差只描述导出时固定输入的输出差异。查看报告不会加载权重或重新核验当前权重。请使用自己保存的完整项目，文件一致性检查不能证明来源可信。
+
+Reopen the original project.motriloom after export. Step five reads the latest run’s saved test and baseline without the CPU extension. Select Metric details for class counts, precision, recall, F1 and the confusion matrix, or a forecast error guide. A saved reload difference describes a previous probe. Opening a report does not run inference or verify current weights. Use trusted project copies.
+
 ## 实测与限制 · Evidence and limits
 
-以下测试使用与此预览相同的四个改动模块和合成数据。结果只验证流程。 / Tests used the same four updated modules and synthetic records. They measure workflow correctness only.
+- Windows 仅复验轻量数据检查和报告格式。当前界面的 Windows 人工操作、小窗、高 DPI 和本机续训待验。
+  Windows checks covered lightweight data and report logic. Manual Windows launch, sizing and training continuation remain unverified.
+- Debian 13 使用虚拟显示测试 Tk 安装、双表纠错、重开和旧项目报告。此前合成 CPU 训练用于验证流程，本次未重训。没有验收安装副本的完整 GUI 训练、实体屏幕或二进制安装包。
+  Debian 13 tests use a virtual display, Tk installation, paired imports, corrections and saved reports. Existing synthetic CPU results are for workflow checks only. No new training, full installed GUI training, physical display check or bundled runtime.
 
-- **Windows**　12 组合成记录、64 步窗口、步长 1，按旧新新旧顺序各用独立进程。968 个窗口的特征、标签、引用和划分摘要一致。准备阶段平均进程峰值工作集从 53.51 降至 47.38 MiB。第 2 轮第 8 批后注入低内存读数，Tk 自动重开确认第 1 轮已保存。Windows 本机续训、人工双击与干净虚拟机待验。
-  Two fresh processes per version averaged 53.51 and 47.38 MiB peak working set during preparation. All 968 windows matched across versions. These small runs do not measure training memory. Automated Tk reopening confirmed one epoch saved after an injected low-memory reading in epoch two. Windows continuation, manual launch and clean VM checks remain pending.
-- **Debian 13 x86-64**　用户目录安装、虚拟显示下启动与 Tk 示例通过。独立源码副本使用锁定 CPU 扩展，种子 42，批量 32，3 轮。第 2 轮中断后重算与连续训练的逐轮损失、验证值和导出权重一致，独立回读最大绝对差均为 0。12 人员组隔离为 8/2/2，2136 条可见时间未知。未验证安装副本完整图形训练流程或实体 Linux 桌面。
-  User installation and Tk review ran on a virtual display. Separate source workers used locked CPU dependencies, seed 42 and batches of 32. Restarting after simulated pressure during epoch two matched all three epochs of uninterrupted training, including validation losses and exported weights. Both reload probes had zero absolute error. Visibility was unknown for 2,136 records. Full installed GUI training and physical Linux desktops remain unverified.
+[0.1.4 的低内存对照记录 / Earlier memory and recovery tests](https://github.com/Zeruik/motriloom/tree/v0.1.4)

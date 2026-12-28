@@ -8,7 +8,8 @@ from tkinter import ttk,filedialog,messagebox
 from . import ROOT
 from .common import Problem,check,new_id,read_json
 from .project import Project
-from .core_local import install,imported,inspect_project,site,NOTICE,CPU_NOTE
+from .core_local import install,imported,inspect_project,review_clocks,site,NOTICE,CPU_NOTE
+from .report import saved_report
 from .control import TEXT,phase,recovery_text
 
 NAVY='#102B45'
@@ -35,8 +36,11 @@ class Studio:
         self.confirm=tk.BooleanVar(value=False)
         self.status=tk.StringVar(value='选择合成示例或导入一份本地表格。 / Choose the sample or a local table.')
         root.title('MotriLoom Core · 融训')
-        root.geometry('850x650')
-        root.minsize(600,460)
+        scale=max(1.,round(root.winfo_fpixels('1i')/96,1))
+        width=min(round(850*scale),root.winfo_screenwidth()-36)
+        height=min(round(650*scale),root.winfo_screenheight()-70)
+        root.geometry(f'{width}x{height}')
+        root.minsize(min(round(600*scale),width),min(round(460*scale),height))
         root.configure(bg=PAPER)
         try:
             self.icon=tk.PhotoImage(file=str(ROOT/'assets/motriloom.png')).subsample(10)
@@ -68,7 +72,7 @@ class Studio:
             pages.append(page)
         self.pages=pages
         def label(parent,text):
-            w=ttk.Label(parent,text=text,wraplength=540,justify='left')
+            w=ttk.Label(parent,text=text,wraplength=round(540*scale),justify='left')
             w.pack(anchor='w',pady=5)
             return w
         def button(parent,key,text,fn,main=False):
@@ -129,17 +133,42 @@ class Studio:
         self.extension=label(p,'')
         button(p,'cpu','选择已核验的离线依赖文件夹  /  Add offline CPU wheels',self.cpu)
         button(p,'train','开始或恢复线性基线  /  Start or resume baseline',self.train,True)
-        button(p,'pause','暂停或继续  /  Pause or continue',self.pause)
-        button(p,'stop','停止并保留检查点  /  Stop safely',self.stop)
+        controls=ttk.Frame(p)
+        controls.pack(fill='x')
+        button(controls,'pause','暂停或继续  /  Pause or continue',self.pause)
+        button(controls,'stop','停止并保留检查点  /  Stop safely',self.stop)
+        for name in ('pause','stop'):
+            self.buttons[name].pack(side='left',fill='x',expand=True)
         p=pages[4]
         label(p,'只有确认模型后再评估留出集。导出结果保存在项目的 runs 目录。\nEvaluate only after model selection. Results stay in the local run folder.')
         button(p,'export','最终测试并导出  /  Evaluate and export',lambda:self.final('export'),True)
         button(p,'verify','独立回读  /  Verify in a new process',lambda:self.final('verify'))
-        self.result=tk.Text(p,height=5,wrap='word',bg='white',fg=NAVY,relief='flat')
+        self.details=tk.BooleanVar(value=False)
+        self.toggle=ttk.Checkbutton(p,text='指标明细 / Metric details',variable=self.details,
+                                    command=self.render_report)
+        self.toggle.pack(anchor='w',pady=3)
+        panel=ttk.Frame(p)
+        panel.pack(fill='both',expand=True)
+        self.result=tk.Text(panel,height=4,width=10,wrap='word',bg='white',fg=NAVY,relief='flat',
+                            font=(font,10),padx=8,pady=5,spacing3=3)
+        scroll=ttk.Scrollbar(panel,command=self.result.yview)
+        self.result.configure(yscrollcommand=scroll.set)
+        scroll.pack(side='right',fill='y')
         self.result.pack(fill='both',expand=True)
+        self.clear_report()
         self.footer=tk.Label(root,textvariable=self.status,bg='#E3F4F0',fg=NAVY,
                              anchor='w',justify='left',font=(font,10),padx=12,pady=7,wraplength=780)
-        self.footer.pack(fill='x',padx=14,pady=8)
+        self.footer.pack(side='bottom',before=self.tabs,fill='x',padx=14,pady=4)
+        # Give the error and navigation controls priority on short displays.
+        def fit_height(event):
+            if event.widget is not root:
+                return
+            compact = event.height < 600*scale
+            if compact and header.winfo_manager():
+                header.pack_forget()
+            elif not compact and not header.winfo_manager():
+                header.pack(fill='x',before=self.banner)
+        root.bind('<Configure>',fit_height,add='+')
         self.footer.bind('<Configure>',lambda e:self.footer.configure(wraplength=max(200,e.width-30)))
         self.task.bind('<<ComboboxSelected>>',lambda _:self.invalidate())
         self.target.bind('<<ComboboxSelected>>',lambda _:self.invalidate())
@@ -166,7 +195,36 @@ class Studio:
             enabled=not active or i==self.tabs.index('current')
             self.tabs.tab(i,state='normal' if enabled else 'disabled')
 
+    def render_report(self):
+        self.result.configure(state='normal')
+        self.result.delete('1.0','end')
+        if self.report:
+            summary, details = self.report
+            self.result.insert('end', summary + ('\n\n'+details if self.details.get() else ''))
+            if self.details.get():
+                self.result.yview(f'{summary.count(chr(10))+3}.0')
+            else:
+                self.result.yview_moveto(0)
+        self.result.configure(state='disabled')
+
+    def clear_report(self):
+        self.report=None
+        self.details.set(False)
+        self.toggle.configure(state='disabled')
+        self.render_report()
+
+    def load_report(self):
+        self.clear_report()
+        self.report=saved_report(self.project,self.run)
+        if self.report:
+            self.toggle.configure(state='normal')
+            self.render_report()
+            self.status.set('已打开本地报告 / Saved report · '+self.run.name)
+        else:
+            self.status.set('训练完成，未找到导出报告。 / Training complete. No saved report.')
+
     def invalidate(self):
+        self.clear_report()
         self.confirm.set(False)
         self.config=None
         self.run=None
@@ -255,6 +313,7 @@ class Studio:
             state=phase(self.run,False)
             self.tabs.select(4 if state=='finished' else 3)
             self.status.set(recovery_text(self.run,state))
+            if state=='finished':self.load_report()
 
     def draw(self,tab,features):
         self.preview.delete('all')
@@ -278,27 +337,32 @@ class Studio:
 
     def mapping(self):
         check(self.project,'请先导入表格。','Import a table first.')
-        m={**self.base['primary'],**{k:w.get() for k,w in self.fields.items()}}
-        tab=self.project.table(m['file'])
-        q=tab.time_profile(m['time'],m['time_unit'],m['person'],m['session'])
-        check(q['hz'] and not q['invalid'] and not q['duplicates'],
-              '时间无效或组内重复，请改选时间列和单位。','Check clock, unit and duplicate times.')
-        check(m['person'] or m['session'],'请指定人员或会话列。','Choose a person or session column.')
-        return m,q
+        def selected(role, widgets):
+            return {**role, **{k:w.get() for k,w in widgets.items()}} if role else None
+        return (selected(self.base['primary'], self.fields),
+                selected(self.base['secondary'], self.aux_fields))
 
     def inspect(self):
-        m,q=self.mapping()
-        self.status.set(f"{q['hz']} Hz   ·   {q['groups']} 组 / groups   ·   {q['gaps']} 处间断 / gaps")
+        report = review_clocks(self.project, *self.mapping())
+        def rate(profile):
+            hz = profile['hz']
+            return f'{hz} Hz' if hz is not None else '频率未知 / Hz unknown'
+        q = report['primary']
+        text = f"主表 Primary {rate(q)} · {q['groups']} 序列 / sequences · {q['gaps']} 处间断 / gaps"
+        if 'secondary' in report:
+            text += f" · 视觉 Visual {rate(report['secondary'])} · 共同序列 Shared {report['shared']}"
+            if report['primary_only'] or report['visual_only']:
+                text += f" · 仅主表 / 仅视觉 Unpaired P/V {report['primary_only']} / {report['visual_only']}"
+        self.status.set(text)
         self.tabs.select(2)
 
     def review(self):
-        m,_=self.mapping()
+        m,aux=self.mapping()
         check(self.confirm.get(),'请核对并勾选确认。','Confirm the field mapping.')
         m['features']=[self.inputs.get(i) for i in self.inputs.curselection()]
         c={**self.base,'primary':m,'target':self.target.get(),'task':['classification','forecast'][self.task.current()],
            'group':'person' if m['person'] else 'session','confirmed':True,'model':'linear','device':'cpu'}
         if c['secondary']:
-            aux={**c['secondary'],**{k:w.get() for k,w in self.aux_fields.items()}}
             names=self.project.table(aux['file']).fields
             aux['features']=[names[i] for i in self.aux_inputs.curselection()]
             c['secondary']=aux
@@ -313,6 +377,7 @@ class Studio:
         self.audit.configure(text=f"主表 / 视觉 Primary / Visual · 迟到 Late {late['primary']} / {late['secondary']} · 未知 Unknown {unknown['primary']} / {unknown['secondary']}\n"
                              f"split-v1 · {c['group']} · {r['groups']} 独立组 / groups · 先分组再开窗。外部划分须逐组核对。\n"
                              f"视觉行 / Visual rows {r['secondary_rows']} · 未查询 / Unqueried {r['unqueried']} · split-review.json")
+        self.clear_report()
         self.config=c
         self.run=None
         s=r['split_sequences']
@@ -347,6 +412,7 @@ class Studio:
         check(self.run and phase(self.run,False)=='finished','请先完成训练。','Finish training first.')
         check(site().is_dir(),CPU_NOTE,'Install the CPU extension.')
         if op=='verify':check((self.run/'probe.json').exists(),'请先导出。','Export first.')
+        self.clear_report()
         self.spawn(op,self.run)
 
     def spawn(self,op,target):
@@ -381,12 +447,11 @@ class Studio:
         elif self.op=='train':
             state=phase(self.run,False)
             self.status.set(recovery_text(self.run,state))
-            if state=='finished':self.tabs.select(4)
+            if state=='finished':
+                self.tabs.select(4)
+                self.guard(self.load_report)
         else:
-            name='model-card.json' if self.op=='export' else 'verification.json'
-            self.result.delete('1.0','end')
-            self.result.insert('end',(self.run/name).read_text('utf8'))
-            self.status.set(str(self.run))
+            self.guard(self.load_report)
 
     def close(self):
         if self.proc:
@@ -403,7 +468,8 @@ def desktop(setup=False):
         if folder:
             try:
                 dest=install(folder)
-                messagebox.showinfo('MotriLoom Core','已安装 / Installed · '+str(dest)+'\n双击 MotriLoom.cmd 启动 / Run MotriLoom.cmd')
+                launcher = 'MotriLoom.cmd' if sys.platform == 'win32' else 'MotriLoom.sh'
+                messagebox.showinfo('MotriLoom Core', f'已安装 / Installed · {dest}\n运行 / Run {launcher}')
             except Exception as exc:
                 messagebox.showerror('MotriLoom Core',str(exc))
         root.destroy()

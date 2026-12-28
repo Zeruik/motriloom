@@ -1,16 +1,16 @@
 ![MotriLoom](motriloom.svg)
 
-# MotriLoom Core · 融训 0.1.4
+# MotriLoom Core · 融训 0.1.5
 
 **MIT 源码预览 · MIT source preview**
 
-用合成的传感器和视觉特征表练习分组、时间对齐、训练和模型回读。0.1.4 分块准备窗口，训练中可检查内存和停止请求。打开原项目就能看到已保存的轮数。全程离线分析，不连接设备。
+在选择任务前核对主表和视觉表。程序会指出有问题的表和记录序号。完成导出后，重开项目即可查看保存的评估结果。软件仅用于离线观察，不连接设备。
 
-Practice grouping, alignment and offline training with synthetic sensor and visual features. Version 0.1.4 prepares windows in blocks, checks for low memory and stop requests during training, and shows completed epochs when you reopen a stopped project. No device control or bundled runtime.
+Check both tables before choosing a task. Errors identify the table and affected records. Reopen an exported project to compare saved results with the baseline. Offline observations only. No device control or bundled runtime.
 
 ## 第一课 · Start here
 
-[固定版本 ZIP](https://github.com/Zeruik/motriloom/archive/refs/tags/v0.1.4.zip) · [tar.gz](https://github.com/Zeruik/motriloom/archive/refs/tags/v0.1.4.tar.gz) · [中文教师指南](MotriLoom-Core/FIRST-LESSON.md) · [Bilingual guide](MotriLoom-Core/README.md)
+[固定版本 ZIP](https://github.com/Zeruik/motriloom/archive/refs/tags/v0.1.5.zip) · [tar.gz](https://github.com/Zeruik/motriloom/archive/refs/tags/v0.1.5.tar.gz) · [中文教师指南](MotriLoom-Core/FIRST-LESSON.md) · [Bilingual guide](MotriLoom-Core/README.md)
 
 1. 完整解压，打开 MotriLoom-Core 里的 First-Lesson.html。离线阅读无需 Python。运行应用需要本机已有 CPython 3.12 和 Tk。Windows 还需 Python 启动器。
    Extract the entire archive. Open First-Lesson.html in a browser for offline instructions. The application requires local CPython 3.12 and Tk, plus the Python launcher on Windows.
@@ -31,14 +31,20 @@ Wait for the stopped status. When memory is available, reopen the original proje
 
 CPU operations require at least 1.25 GiB available at startup. Training checks a 512 MiB reserve plus space for upcoming window allocations. The 1 MiB scratch budget covers the two main normalization buffers only. Input and output arrays still consume memory. Parsing and individual batches can delay cancellation.
 
+## 重开已有报告 · Read saved results
+
+点「继续项目」打开已完成导出的 project.motriloom。第五步自动显示最近一次运行中保存的留出测试和基线。看报告无需 CPU 扩展，也无需再次测试。勾选「指标明细」查看分类样本数、精确率、召回率、F1 和混淆矩阵，或查看预测误差说明。历史回读差只描述导出时固定输入的输出差异。查看报告不会加载权重或重新核验当前权重。请使用自己保存的完整项目，文件一致性检查不能证明来源可信。
+
+Reopen the original project.motriloom after export. Step five reads the latest run’s saved test and baseline without the CPU extension. Select Metric details for class counts, precision, recall, F1 and the confusion matrix, or a forecast error guide. A saved reload difference describes a previous probe. Opening a report does not run inference or verify current weights. Use trusted project copies.
+
 ## 实测与限制 · Evidence and limits
 
-以下测试使用与此预览相同的四个改动模块和合成数据。结果只验证流程。 / Tests used the same four updated modules and synthetic records. They measure workflow correctness only.
+- Windows 仅复验轻量数据检查和报告格式。当前界面的 Windows 人工操作、小窗、高 DPI 和本机续训待验。
+  Windows checks covered lightweight data and report logic. Manual Windows launch, sizing and training continuation remain unverified.
+- Debian 13 使用虚拟显示测试 Tk 安装、双表纠错、重开和旧项目报告。此前合成 CPU 训练用于验证流程，本次未重训。没有验收安装副本的完整 GUI 训练、实体屏幕或二进制安装包。
+  Debian 13 tests use a virtual display, Tk installation, paired imports, corrections and saved reports. Existing synthetic CPU results are for workflow checks only. No new training, full installed GUI training, physical display check or bundled runtime.
 
-- **Windows**　12 组合成记录、64 步窗口、步长 1，按旧新新旧顺序各用独立进程。968 个窗口的特征、标签、引用和划分摘要一致。准备阶段平均进程峰值工作集从 53.51 降至 47.38 MiB。第 2 轮第 8 批后注入低内存读数，Tk 自动重开确认第 1 轮已保存。Windows 本机续训、人工双击与干净虚拟机待验。
-  Two fresh processes per version averaged 53.51 and 47.38 MiB peak working set during preparation. All 968 windows matched across versions. These small runs do not measure training memory. Automated Tk reopening confirmed one epoch saved after an injected low-memory reading in epoch two. Windows continuation, manual launch and clean VM checks remain pending.
-- **Debian 13 x86-64**　用户目录安装、虚拟显示下启动与 Tk 示例通过。独立源码副本使用锁定 CPU 扩展，种子 42，批量 32，3 轮。第 2 轮中断后重算与连续训练的逐轮损失、验证值和导出权重一致，独立回读最大绝对差均为 0。12 人员组隔离为 8/2/2，2136 条可见时间未知。未验证安装副本完整图形训练流程或实体 Linux 桌面。
-  User installation and Tk review ran on a virtual display. Separate source workers used locked CPU dependencies, seed 42 and batches of 32. Restarting after simulated pressure during epoch two matched all three epochs of uninterrupted training, including validation losses and exported weights. Both reload probes had zero absolute error. Visibility was unknown for 2,136 records. Full installed GUI training and physical Linux desktops remain unverified.
+[0.1.4 的低内存对照记录 / Earlier memory and recovery tests](https://github.com/Zeruik/motriloom/tree/v0.1.4)
 
 ## 校验与许可 · Verification and licensing
 

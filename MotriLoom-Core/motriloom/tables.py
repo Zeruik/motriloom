@@ -114,30 +114,34 @@ class Source:
                                   distinct=len(set(map(str,values))))
         return self._stats
 
-    def time_profile(self, time, unit, person="", session=""):
-        seen, last, deltas = set(), {}, []
+    def time_profile(self, time, unit, person="", session="", experiment=""):
+        # Keep acquisition-order diagnostics but estimate Hz in the order used by align.
+        clocks = {}
         invalid = duplicate = reordered = 0
         for row in self.rows:
-            stamp_s = stamp(row.get(time), unit)
-            if stamp_s is None or not math.isfinite(stamp_s):
+            t = stamp(row.get(time), unit)
+            if t is None or not math.isfinite(t) or abs(t) >= 10**12:
                 invalid += 1
                 continue
-            group = str(row.get(person, "")), str(row.get(session, ""))
-            key = group, stamp_s
-            if key in seen:
-                duplicate += 1
-            seen.add(key)
-            if group in last:
-                d = stamp_s - last[group]
-                if d > 0:
+            group = tuple(str(row.get(k, "")).strip() if k else ""
+                          for k in (person, session, experiment))
+            values = clocks.setdefault(group, [])
+            if values and t < values[-1]:
+                reordered += 1
+            values.append(t)
+        deltas = []
+        for values in clocks.values():
+            values.sort()
+            for i in range(1, len(values)):
+                d = values[i] - values[i-1]
+                if d == 0:
+                    duplicate += 1
+                else:
                     deltas.append(d)
-                elif d < 0:
-                    reordered += 1
-            last[group] = stamp_s
         period = statistics.median(deltas) if deltas else 0.
         return dict(invalid=invalid, duplicates=duplicate, reordered=reordered,
                     hz=round(1/period, 6) if period > 1e-12 else None,
-                    gaps=sum(d>1.5*period for d in deltas), groups=len(last))
+                    gaps=sum(d>1.5*period for d in deltas), groups=len(clocks))
 
 
 def from_rows(name, rows, meta, header_line=1):

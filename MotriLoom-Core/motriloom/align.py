@@ -37,7 +37,7 @@ def key(row,mapping):
     return tuple(parts)
 
 
-def verify_roles(source, mapping, config, secondary=False):
+def clock_columns(source, mapping, first=None):
     fields = set(source.fields)
     roles = ("time","person","session","experiment")
     required = [mapping[k] for k in roles if mapping[k]]
@@ -45,15 +45,36 @@ def verify_roles(source, mapping, config, secondary=False):
           f"请选择 {source.name} 的时间列和单位。", f"Select the clock and unit for {source.name}.")
     check(len(set(required))==len(required) and set(required)<=fields,
           "时间、人员、会话和实验组应分别指定不同的列。", "Select distinct time and group columns.")
-    if secondary:
-        first = config["primary"]
+    declared = unit_of(mapping["time"])
+    check(declared not in ("s","ms","µs","ns") or declared==mapping["time_unit"],
+          f"采集时间表头标注为 {declared}，请核对单位或更正表头。",
+          f"Check clock units. The header specifies {declared}.")
+    if first is not None:
         check(all(bool(mapping[k])==bool(first[k]) for k in roles[1:]),
               "两张表需要相同的分组维度，防止记录错配。", "Use matching grouping dimensions in both tables.")
         check(mapping["file"]!=first["file"], "请选择另一张辅助表。", "Select a different secondary table.")
+    if mapping.get("visible"):
+        check(mapping["visible"] in fields,"请核对可见时间。","Check visibility column.")
+        field=mapping["visible"]
+        check(field not in required,
+              "可见时间须独立于采集、分组与目标列。","Choose a distinct visibility column.")
+        unit=unit_of(field)
+        check(unit not in ("s","ms","µs","ns") or unit==mapping["time_unit"],
+              "可见与采集时间必须使用相同单位。","Use the same clock units.")
+        required.append(field)
+    return required
+
+
+def verify_roles(source, mapping, config, secondary=False):
+    fields = set(source.fields)
+    required = clock_columns(source, mapping, config["primary"] if secondary else None)
+    if secondary:
         if mapping["media_file"]:
             check(mapping["media_file"] in fields and (not mapping["frame_index"] or mapping["frame_index"] in fields),
                   "请核对媒体名和帧号列。", "Check the media and frame columns.")
             check(not set(RGB)&fields, "提取的帧特征与已有字段重名。", "Frame feature names already exist.")
+            check(not mapping.get("visible") or mapping["visible"] not in (mapping["media_file"], mapping["frame_index"]),
+                  "可见时间不能用媒体名或帧号。", "Select a visibility field distinct from media and frame columns.")
             required.extend([mapping["media_file"],mapping["frame_index"]])
         check(mapping["features"] or mapping["media_file"], "请选辅助特征或关闭辅助表。",
               "Choose additional features or disable the secondary table.")
@@ -61,15 +82,6 @@ def verify_roles(source, mapping, config, secondary=False):
         check(mapping[config["group"]], "请选择人员、会话或实验组标识。", "Choose an isolation key.")
         check(config["target"] in fields and config["target"] not in required,
               "请选择单独的观测目标或分类标签。", "Choose a separate observation target or classification label.")
-    if mapping.get("visible"):
-        check(mapping["visible"] in fields,"请核对可见时间。","Check visibility column.")
-        field=mapping["visible"]
-        check(field not in required and (secondary or field!=config["target"]),
-              "可见时间须独立于采集、分组与目标列。","Choose a distinct visibility column.")
-        unit=unit_of(field)
-        check(unit not in ("s","ms","µs","ns") or unit==mapping["time_unit"],
-              "可见与采集时间必须使用相同单位。","Use the same clock units.")
-        required.append(field)
     inputs = set(mapping["features"])
     check(inputs<=fields and not inputs.intersection(required), "输入不能包含时间或分组标识。",
           "Remove clocks and group identifiers from the inputs.")
@@ -81,20 +93,33 @@ def verify_roles(source, mapping, config, secondary=False):
 
 def index_rows(rows, mapping):
     groups = defaultdict(list)
-    seen = set()
+    visible = mapping.get("visible")
+    unit = mapping["time_unit"]
     for i,row in enumerate(rows,1):
-        t = stamp(row.get(mapping["time"]),mapping["time_unit"])
-        check(t is not None and math.isfinite(t) and abs(t)<10**12,
-              f"第 {i} 条记录的时间无效。请改选时间列，检查单位或时区。",
-              f"Invalid time in record {i}. Choose the clock column and check its unit or timezone.")
-        group = key(row,mapping)
-        check((group,t) not in seen,
-              f"第 {i} 条记录出现组内重复时间。请修正时间列或增加会话标识。",
-              f"Duplicate time within a group at record {i}. Check the clock or add a session ID.")
-        seen.add((group,t))
+        t = stamp(row.get(mapping["time"]),unit)
+        if t is None or not math.isfinite(t) or abs(t)>=10**12:
+            raise Problem(f"第 {i} 条记录时间无效，请检查时间列、单位或时区。",
+                          f"Check clock, unit or timezone at record {i}.")
+        if visible and not missing(row.get(visible)):
+            v = stamp(row[visible],unit)
+            if v is None or not math.isfinite(v) or abs(v)>=10**12:
+                raise Problem(f"第 {i} 条可见时间无效，请核对可见列或单位。",
+                              f"Check visibility column or unit at record {i}.")
+            if v < t:
+                raise Problem(f"第 {i} 条可见时间早于采集，请核对两列和单位。",
+                              f"Visibility precedes capture at record {i}. Check both clocks.")
+        try:
+            group = key(row,mapping)
+        except Problem as error:
+            raise Problem(f"第 {i} 条记录 · {error.zh}", f"Record {i} · {error.en}") from error
         groups[group].append((t,i,row))
     for seq in groups.values():
         seq.sort(key=lambda x:x[0])
+        for j in range(1, len(seq)):
+            if seq[j][0] == seq[j-1][0]:
+                a, b = seq[j-1][1], seq[j][1]
+                raise Problem(f"第 {a}、{b} 条组内时间重复，请核对时间、会话和实验组。",
+                              f"Duplicate clock at records {a} and {b}. Check session and experiment.")
     return groups
 
 
@@ -206,7 +231,7 @@ def align(project, config):
                  time_profiles={}, periods_ms=[], columns={})
     for src,mp,tag in [(source,primary,"primary"),(mapped,aux,"secondary")]:
         if src:
-            stats["time_profiles"][tag]=src.time_profile(mp["time"],mp["time_unit"],mp["person"],mp["session"])
+            stats["time_profiles"][tag]=src.time_profile(mp["time"],mp["time_unit"],mp["person"],mp["session"],mp["experiment"])
             stats["columns"][tag]=src.stats()
     groups = {}
     for group, sequence in sorted(seqs.items()):

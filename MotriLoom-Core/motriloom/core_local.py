@@ -10,8 +10,8 @@ import sys
 import tempfile
 
 from . import ROOT
-from .align import align
-from .common import check,hash_file,local_file,new_id,read_json,save,identity
+from .align import align, clock_columns, index_rows, split_groups
+from .common import Problem,check,hash_file,local_file,new_id,read_json,save,identity
 from .project import Project
 from .registry import validate
 
@@ -100,6 +100,35 @@ def imported(parent,paths):
     p=Project.create(parent,new_id('Records'))
     p.add(paths)
     return p
+
+
+def review_clocks(project, primary, secondary):
+    """Review both streams before label or feature selection, without fitting a model."""
+    def review(mapping, first=None):
+        table = project.table(mapping['file'])
+        try:
+            clock_columns(table, mapping, first)
+            groups = set(index_rows(table.rows, mapping))
+            if first is None:
+                check(mapping['person'] or mapping['session'],
+                      '请指定人员或会话列。', 'Choose a person or session column.')
+                split_groups(groups, 'person' if mapping['person'] else 'session')
+            profile = table.time_profile(mapping['time'], mapping['time_unit'], mapping['person'],
+                                         mapping['session'], mapping['experiment'])
+            return groups, profile
+        except Problem as error:
+            zh, en = ('主表', 'Primary') if first is None else ('视觉表', 'Visual')
+            raise Problem(f'{zh} · {error.zh}', f'{en} · {error.en}') from error
+
+    groups, profile = review(primary)
+    result = {'primary': profile}
+    if secondary:
+        visual, result['secondary'] = review(secondary, primary)
+        shared = len(groups & visual)
+        check(shared, '两表没有共同分组，请核对人员、会话和实验组列及编号。',
+              'No matching groups. Check person, session and experiment IDs in both tables.')
+        result.update(shared=shared, primary_only=len(groups)-shared, visual_only=len(visual)-shared)
+    return result
 
 
 def inspect_project(project,config=None):

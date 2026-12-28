@@ -1,0 +1,111 @@
+"""Read a completed run locally. No training extension, weight load or new evaluation."""
+import math
+from .common import Problem, check, identity, local_file, read_json
+
+
+def require(value):
+    if not value:
+        raise ValueError('Inconsistent saved report')
+
+
+def score(value, upper=1):
+    require(type(value) in (int, float) and math.isfinite(value) and 0 <= value <= upper)
+    return value
+
+
+def count(value):
+    require(type(value) is int and 0 <= value <= 8_000_000)
+    return value
+
+
+def classification(metrics, labels, total):
+    mat = metrics['confusion']
+    require(len(mat) == len(labels) and all(len(row) == len(labels) for row in mat))
+    require(sum(count(n) for row in mat for n in row) == total)
+    require(set(metrics['classes']) == set(labels))
+    f1s = []
+    details = ['分类明细 / Class details', '样本数 N · 精确率 P · 召回率 R · F1']
+    for i, label in enumerate(labels):
+        row = mat[i]
+        support = sum(row)
+        precision = row[i] / max(1, sum(r[i] for r in mat))
+        recall = row[i] / max(1, support)
+        f1 = 2 * precision * recall / max(1e-12, precision + recall)
+        f1s.append(f1)
+        saved = metrics['classes'][label]
+        require(count(saved['support']) == support)
+        for key, expected in [('precision', precision), ('recall', recall), ('f1', f1)]:
+            require(math.isclose(score(saved[key]), expected, abs_tol=1e-9))
+        details.append(f'{i+1}. {label}   N {support}   P {precision:.1%}   R {recall:.1%}   F1 {f1:.3f}')
+    accuracy = sum(row[i] for i, row in enumerate(mat)) / total
+    macro = sum(f1s) / len(labels)
+    require(math.isclose(score(metrics['accuracy']), accuracy, abs_tol=1e-9))
+    require(math.isclose(score(metrics['macro_f1']), macro, abs_tol=1e-9))
+    details.extend(['', '混淆矩阵 / Confusion matrix',
+                    '行是真实类别，列是预测类别，顺序同上。 / Actual rows, predicted columns in the order above.'])
+    details.extend(f'{i+1}    ' + '  '.join(map(str,row)) for i,row in enumerate(mat))
+    return f'准确率 Accuracy {accuracy:.1%}   ·   Macro F1 {macro:.3f}', details
+
+
+def forecast(metrics):
+    mae, rmse = (score(metrics[key], math.inf) for key in ('mae','rmse'))
+    return f'MAE {mae:.5g}   ·   RMSE {rmse:.5g}'
+
+
+def saved_report(project, run):
+    """Return summary and details for the selected run, or None before first export."""
+    def load(name):
+        return read_json(local_file(run, name+'.json'))
+    try:
+        require(run == project.run())
+        if not local_file(run, 'model-card.json').exists():
+            return None
+        config, state = load('config'), load('state')
+        require(state['finished'] is True and state['config'] == identity(config))
+        require(config['dataset'] == project.dataset_id)
+        meta = read_json(project.file, 2_000_000)
+        require(meta['latest'] == run.name and meta['holdouts'].get(project.dataset_id) == run.name)
+        require(identity(meta['config']) == state['config'])
+        data, card = load('data-card'), load('model-card')
+        origin = card['origin']
+        require(origin == data['origin'] and origin in ('synthetic','declared-synthetic','unclassified'))
+        require((origin == 'synthetic') == project.synthetic)
+        total = count(data['counts']['test'])
+        require(total > 0)
+        labels = data['labels']
+        require(type(labels) is list and len(labels) <= 128)
+        require(all(type(v) is str and v.isprintable() and 0 < len(v) <= 8192 for v in labels))
+        require(len(set(labels)) == len(labels))
+        if labels:
+            require(config['task'] == 'classification' and len(labels) >= 2)
+            model, details = classification(card['test'], labels, total)
+            base, _ = classification(card['baseline'], labels, total)
+            require([sum(row) for row in card['test']['confusion']] ==
+                    [sum(row) for row in card['baseline']['confusion']])
+            note = '基线始终预测训练集最多的类别。 / Baseline predicts the most frequent training class.'
+        else:
+            require(config['task'] == 'forecast')
+            model, base = forecast(card['test']), forecast(card['baseline'])
+            note = '基线使用训练集均值，误差越低越好。 / Baseline uses the training mean. Lower errors are better.'
+            details = ['MAE · 平均绝对误差 / Mean absolute error',
+                       'RMSE · 均方根误差，对大误差更敏感。 / Root mean square error gives larger errors more weight.']
+        synthetic = origin != 'unclassified'
+        source = '合成示例 / Synthetic' if synthetic else '来源未核实 / Unverified source'
+        summary = [f'{source}   ·   留出测试 / Held-out test   ·   {total} 个窗口 / windows',
+                   '模型 Model   '+model, '基线 Baseline   '+base, note,
+                   '仅限离线观察，不能据此推断实机表现。 / Offline only. No field performance claims.']
+        if local_file(run,'verification.json').exists():
+            try:
+                error = score(load('verification')['max_abs_error'], math.inf)
+                summary.append(f'历史回读最大差 / Saved reload difference   {error:.6g}')
+                summary.append('只比较固定输入的输出。 / This checks reload consistency only.')
+            except (KeyError, TypeError, ValueError, OSError, OverflowError, RecursionError):
+                summary.append('回读记录不可用 / Reload record unavailable')
+        else:
+            summary.append('未找到独立回读记录 / No saved reload check')
+        details.extend(['',f"可见时间未知 Unknown {count(data['unknown'])}   ·   迟到 Late {count(data['late'])}",
+                        '报告来自本地记录，本次没有重新评估。 / Saved results only. No new evaluation.'])
+        return '\n'.join(summary), '\n'.join(details)
+    except (KeyError, TypeError, ValueError, OSError, OverflowError, RecursionError, IndexError) as exc:
+        raise Problem('报告缺失、损坏或与项目不符。请核对原项目的 runs 文件夹。',
+                      'Report incomplete or inconsistent. Check the original runs folder.') from exc
