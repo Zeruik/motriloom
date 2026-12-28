@@ -1,12 +1,14 @@
 # MotriLoom Core · 融训基础版
 
+先打开 First-Lesson.html 阅读离线指南。 / Open First-Lesson.html for the offline guide.
+
 **本机需要 Python 3.12 和 Tcl/Tk。** 这是只含源码和原创资源的轻量发行路径。安装包没有内置 Python。首次使用请让管理员确认本机有带 Tk 的官方 Python 3.12 和 Windows Python 启动器。普通用户无需编辑脚本、创建环境或输入命令。
 **Requires local Python 3.12 with Tcl/Tk.** This source-only edition does not include Python. On Windows, ask your administrator to provide Python 3.12 with Tk and the Python launcher. No manual package configuration is needed for import and review.
 
 ## 本地开始 · Start locally
 
-1. 将整个 ZIP 解压到可写目录。Windows 双击 Setup.cmd，选安装父目录，再打开安装副本里的 MotriLoom.cmd。也可以直接从解压目录运行。Linux 有 Setup.sh 和 MotriLoom.sh 入口，尚未在 Linux 实机验证。
-   Extract the whole ZIP. Choose Setup.cmd, select the parent folder, then run MotriLoom.cmd in the new copy. You can also run directly after extraction. Linux shell launchers are unverified.
+1. 将整个 ZIP 解压到可写目录。Windows 双击 Setup.cmd，选安装父目录，再打开安装副本里的 MotriLoom.cmd。也可以直接从解压目录运行。Linux 可直接运行 MotriLoom.sh。0.1.2 在 Debian 13 虚拟显示下通过源码启动测试，Linux 训练未验。
+   Extract the whole ZIP. Choose Setup.cmd, select the parent folder, then run MotriLoom.cmd in the new copy. You can also run directly after extraction. MotriLoom.sh ran on Debian 13 with a virtual display in 0.1.2. Linux training is unverified.
 2. 点击「创建合成示例」，将项目存放在应用目录以外。示例包含 12 个虚构分组的传感表和视觉特征表。没有采集人体数据，也没有视频文件。
    Create a synthetic lesson outside the application folder. It contains 12 fictional groups, sensor measurements and visual features. It has no human data or video.
 3. 核对时间列 timestamp_ms、单位 ms、人员 subject 和会话 session。如时间列误选 terrain，请按提示改回。任务页确认标签和输入后，预览分组和缺失信息。可见时钟未知时不能据此证明实时性。
