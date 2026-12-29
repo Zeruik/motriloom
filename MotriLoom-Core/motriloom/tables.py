@@ -19,7 +19,10 @@ MAX_ROWS, MAX_FIELDS, MAX_CELLS = 150_000, 256, 2_000_000
 MAX_TABLE = 40 * 1024 * 1024
 TIME_SCALES = {"s": 1., "ms": .001, "µs": 1e-6, "ns": 1e-9}
 KNOWN = {
-    "visible": tuple(prefix+suffix for prefix in ("visible","available","received","visible_time","available_at","可见时间")
+    "visible": tuple(prefix+suffix for prefix in ("visible","available","visible_time","available_at","可见时间",
+                                                  "feature_ready","feature_available","predictor_visible","可用时间")
+                     for suffix in ("","_s","_ms","_us","_ns")),
+    "receipt": tuple(prefix+suffix for prefix in ("received","received_at","receipt","接收时间")
                      for suffix in ("","_s","_ms","_us","_ns")),
     "time": ("capture_ns","capture_ms","capture_time_ns","capture_time_ms","tick_ns","timestamp_ms", "time_ms", "timestamp_us", "timestamp_ns", "time_s", "timestamp_s",
              "time", "timestamp", "时间戳", "时间", "时间戳_ms", "时间_秒"),
@@ -45,9 +48,20 @@ def unit_of(name):
     return ""
 
 
+def candidates(fields, kind):
+    return [f for f in fields if f.strip().casefold() in KNOWN[kind]]
+
+
 def suggest(fields, kind):
-    options = [f for f in fields if f.strip().casefold() in KNOWN[kind]]
+    options = candidates(fields, kind)
     return options[0] if len(options) == 1 else ""
+
+
+def clock_basis(mapping):
+    field = mapping.get("visible","")
+    if not field:
+        return "capture_only"
+    return "receipt_proxy" if field.strip().casefold() in KNOWN["receipt"] else "mapped"
 
 
 def stamp(v, unit):

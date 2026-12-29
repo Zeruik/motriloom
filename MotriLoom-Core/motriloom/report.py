@@ -49,6 +49,7 @@ def classification(metrics, labels, total):
 
 def forecast(metrics):
     mae, rmse = (score(metrics[key], math.inf) for key in ('mae','rmse'))
+    require(rmse >= mae or math.isclose(rmse,mae,rel_tol=1e-5))
     return f'MAE {mae:.5g}   ·   RMSE {rmse:.5g}'
 
 
@@ -73,6 +74,59 @@ def weight_status(run):
         return '权重与本地导出摘要一致。 / Weight hash matches the local export record.'
     except (KeyError, TypeError, ValueError, OSError, OverflowError, RecursionError):
         return unavailable
+
+
+def compare_scores(card, classification_task):
+    """Describe two saved metrics, without inferring significance or generalization."""
+    keys = ('accuracy', 'macro_f1') if classification_task else ('mae', 'rmse')
+    names = ('Accuracy', 'Macro F1') if classification_task else ('MAE', 'RMSE')
+    signs, changes = [], []
+    for key, name in zip(keys, names):
+        model, base = card['test'][key], card['baseline'][key]
+        delta = model - base
+        if math.isclose(model, base, rel_tol=1e-7, abs_tol=1e-9):
+            signs.append(0)
+            changes.append(name+' ≈ 0')
+        else:
+            signs.append(1 if (delta > 0) == classification_task else -1)
+            changes.append(name+(f' {delta*100:+.4g} pp' if classification_task else f' {delta:+.4g}'))
+    if min(signs) < 0 < max(signs):
+        verdict = '两项指标各有优劣，不能判定整体更好。 / Mixed results.'
+    elif min(signs) < 0:
+        verdict = '模型未超过基线，至少一项更差。 / Below baseline on at least one metric.'
+    elif max(signs) == 0:
+        verdict = '两项指标近似持平。 / Near tie on both metrics.'
+    else:
+        verdict = '仅本次留出集有改善，不能证明泛化。 / Improvement on this holdout only.'
+    return verdict, '模型减基线 / Model minus baseline · '+' · '.join(changes)
+
+
+def reading_guide(config, data, card):
+    classification_task = bool(data['labels'])
+    verdict, difference = compare_scores(card, classification_task)
+    advice = [difference]
+    if classification_task:
+        advice.append('百分点 pp，越高越好。逐类看漏判和召回率。 / Higher is better. Check recall for each class.')
+        if any(not sum(row) for row in card['test']['confusion']):
+            advice.append('测试集缺少部分类别，不能判断这些类别。 / Some classes have no test examples.')
+    else:
+        advice.append('误差越低越好。先核对目标单位、预测间隔和特征完成时间。 / Lower is better. Check target units, horizon and readiness.')
+    groups = data.get('independent_groups')
+    if groups is not None:
+        require(count(groups) >= 3)
+        advice.append(f'划分前独立组数 Groups before windowing {groups} · 窗口数不是独立样本数。 / Windows can overlap.')
+        if groups == 3:
+            advice.append('仅三组，每集只有一组。请补充独立组再做新评估。 / One group per split. Collect more independent groups.')
+    else:
+        advice.append('旧记录缺少独立组数。 / Independent group count unavailable.')
+    if not (config.get('primary') or {}).get('person'):
+        advice.append('缺少对象列，不能确认跨对象效果。 / No subject column. Cross-subject performance is unknown.')
+    if data['unknown'] or data['late']:
+        advice.append('有未知或迟到记录。检查两个时钟是否同步及缺失段。 / Check clock alignment and gaps.')
+    advice.extend(['只在训练和验证集上调整。已有测试结果不能用于选参数。 / Tune on training and validation only.',
+                   '改动后须另留未用过的独立测试组。 / Reserve fresh test groups after changes.',
+                   '回读一致只检查固定输入，不能说明预测准确。 / Matching probes do not establish accuracy.', ''])
+    return verdict, advice
 
 
 def saved_report(project, run):
@@ -114,7 +168,9 @@ def saved_report(project, run):
                        'RMSE · 均方根误差，对大误差更敏感。 / Root mean square error gives larger errors more weight.']
         synthetic = origin != 'unclassified'
         source = '合成示例 / Synthetic' if synthetic else '来源未核实 / Unverified source'
-        summary = [weight_status(run), f'{source}   ·   留出测试 / Held-out test   ·   {total} 个窗口 / windows',
+        verdict, guidance = reading_guide(config, data, card)
+        details = guidance + details
+        summary = [weight_status(run), verdict, f'{source}   ·   留出测试 / Held-out test   ·   {total} 个窗口 / windows',
                    '本次只读历史结果，未运行推理。 / Saved results. No new inference.',
                    '模型 Model   '+model, '基线 Baseline   '+base, note,
                    '仅限离线观察，不能据此推断实机表现。 / Offline only. No field performance claims.']

@@ -4,20 +4,37 @@
 
 ## 打开程序
 
-- **公开源码预览**。下载 [固定 v0.1.8 ZIP](https://github.com/Zeruik/motriloom/archive/refs/tags/v0.1.8.zip)，选择「全部解压」。打开 MotriLoom-Core 文件夹，双击 Setup.cmd，选安装父目录，然后在新副本里打开 MotriLoom.cmd。Windows 需要预先装好 64 位 Python 3.12、Tk、Python 启动器，训练还需要 pip。可请管理员从 [Python 官方 Windows 页面](https://www.python.org/downloads/windows/) 确认适用版本与安全更新，检查安装程序的发行方和数字签名。不要关闭系统保护。没有符合要求的环境时先暂停。
+- **公开源码预览**。下载 [固定 v0.1.9 ZIP](https://github.com/Zeruik/motriloom/archive/refs/tags/v0.1.9.zip)，选择「全部解压」。打开 MotriLoom-Core 文件夹，双击 Setup.cmd，选安装父目录，然后在新副本里打开 MotriLoom.cmd。Windows 需要预先装好 64 位 Python 3.12、Tk、Python 启动器，训练还需要 pip。可请管理员从 [Python 官方 Windows 页面](https://www.python.org/downloads/windows/) 确认适用版本与安全更新，检查安装程序的发行方和数字签名。不要关闭系统保护。没有符合要求的环境时先暂停。
 - **Linux**。本版在 Debian 13 和 CPython 3.12.16 上检查了安装和命令行，图形界面待验。请管理员用系统认可的渠道提前准备好依赖。解压后在文件属性中允许执行 MotriLoom.sh，选择运行。文件管理器不提供运行选项时请管理员准备启动入口。图形会话、权限和字体会因发行版而异。
 
-## 第一次操作
+## 双表练习 · Clock lesson
+
+01　导入页点「双表练习与模板」。选一个新的本地文件夹。程序生成标记为 SYNTHETIC_ONLY 的两张虚构表格、Blank 空白模板及 Read-me.txt，自动打开练习。模板和练习分开放。离线核对无需训练扩展。
+Choose Clock lesson and a writable local folder. The app creates and opens the synthetic exercise. Keep Blank templates separate. No training extension is needed for review.
+
+02　核对两表的 subject、session、experiment、capture_ms、ms 和 available_ms。视觉帧在 100 ms 采集，120 ms 收到，160 ms 才处理完。140 ms 不可用，180 ms 在同组且帧龄未超限时可用。已映射列中的空值不可用。遇到多个候选列，先返回核对处理完成时间。无证据时取消映射，只能按采集时间离线配对。时钟重置后两表同步更换实验段。
+Use available_ms on both tables. Receipt may precede readiness. A mapped blank is unavailable. With no readiness mapping only offline capture pairing is possible. Keep a shared clock and start a new segment after each reset.
+
+03　点「核对时间与分组」后核对下一行预测。目标 hip_angle_deg，单位度。主表输入为加速度、角速度、电流、扭矩，视觉输入为坡度。窗口 4、步长 1。点「核对设置」。5 段序列只有 3 个独立对象。同一对象不同会话保持同组。应有 13 / 13 / 39 个训练、验证、测试窗口，85 个主表时刻匹配 50 次，其中 40 次沿用早帧。若匹配 70 次，请检查视觉表可用时间。
+Check the next retained hip angle in degrees, window 4 and stride 1. Expect 3 groups, 5 sequences and 50 matches. Save TXT, confirm the preview and reopen project.motriloom to check your settings.
+
+04　点「保存清单」再「确认并预览」。可在此结束。保留整个项目目录，重开时选 project.motriloom。需要训练时先准备对应平台的 13 个锁定文件。点「开始新训练」，暂停后等检查点保存再停止。重开原项目点「继续原运行」。仅在参数确定后做最终测试并导出，再独立回读。
+Stop after review or prepare the 13 pinned CPU wheels. Wait for a saved checkpoint before stopping. Resume the same run. Finalize settings before testing and exporting, then verify independently.
+
+05　报告页选「对照与下一步」。预测误差越小越好，模型减基线为正表示更差。分类准确率和 Macro F1 越高越好，方向相反时逐类看召回率。只用训练和验证组调整。旧测试组不能拿来选参数。回读差为零只说明固定输入结果一致。
+Open Comparison and next steps. Lower forecast errors are better. Higher classification scores are better. Check class recall when the scores disagree. Tune using training and validation only. Never infer accuracy from matching export probes.
+
+## 另一条路线 · 单表教学
 
 1. 选「创建合成示例」，把练习保存在「我的练习」，记下新项目名。应看到合成标识和 1728 条主表记录。
 2. 检查主表。时间列选 **timestamp_ms**，单位选 **ms**，人员选 **subject**，会话选 **session**。试着误选 terrain，点击「核对时间与分组」，确认程序提示纠正，再换回正确时间。主表应显示 20 Hz，视觉表 5 Hz，共有 12 条序列。若提示记录序号，从表头之后第一条数据开始计数。若实验重新计时，在两表中都指定实验组列。
 3. 时间戳描述采集时刻。可见时间表示程序最早能拿到观测的时刻。内置例没有可靠可见时间，保持空白。自备双表时，两边要先使用共同时间轴。只有接收即可使用时才可选 received_ns。不得把采集列填两遍。
 4. 在任务页选分类和地形标签 terrain。窗口行数保留 12，每次移动 2 行。保留示例预选输入，确认标签不在输入中。试着把已选作输入的 hip_left_deg 误选为分类目标，点「核对设置」，看到提示后把目标恢复为 terrain。再次核对，确认电流单位为 A、扭矩单位为 N·m。选择「保存清单」把 TXT 保存在本机，点击「确认并预览」。应看到 8 组训练、2 组验证、2 组测试，对应 536、134、134 个窗口。窗口可重叠，不代表独立人数。2136 条可见时间未知，不可以由此声称实时可用。项目中的 split-review.json 含本地标识，请勿上传。
 5. 没有训练扩展时可先结束检查。可点「继续项目」重新打开 project.motriloom，再到任务页核对设置，与保存的清单比较。需要训练时，按 [官方文件下载表](CPU-LINKS.md) 准备同一平台的 13 个文件，再点「选择已核验的离线依赖文件夹」。只选存放文件的目录。若提示缺失或损坏，按提示核对文件名及版本。程序不会替你下载或改系统环境。
-6. 点「开始或恢复线性基线」。训练时查看损失和验证值。点「暂停或继续」后等到显示已暂停，再点一次继续。点「停止并保留检查点」后也可恢复。若内存不足，等待其他作业结束，再用「继续项目」打开项目中的 project.motriloom。点「开始或恢复线性基线」。显示已保存 1 轮时，会从第 2 轮开头重算。已训练完成的项目直接进入导出页。
+6. 点「开始新训练」。训练时查看损失和验证值。点「暂停或继续」后等到显示已暂停，再点一次继续。点「停止并保留检查点」后也可恢复。若内存不足，等待其他作业结束，再用「继续项目」打开项目中的 project.motriloom。点「继续原运行」。显示已保存 1 轮时，会从第 2 轮开头重算。已训练完成的项目直接进入导出页。
 7. 确认不再调参后点「最终测试并导出」，再点「独立回读」。若导出被低内存保护中断，重新打开同一项目重试导出。若已导出，只重试独立回读。max_abs_error 为 0 代表固定检查输入的结果一致，不代表预测没有误差。查看 model-card.json 对照基线，保留整个 runs 子目录，单个权重文件不含全部预处理信息。
 
-8. 下次点「继续项目」打开原项目，直接到第 5 步查看报告。勾选「指标明细」查看每个类别的样本数和混淆矩阵。行是真实类别，列是预测类别。查看已有报告无需重做最终测试，不会重新加载权重。
+8. 下次点「继续项目」打开原项目，直接到第 5 步查看报告。勾选「对照与下一步」查看每个类别的样本数和混淆矩阵。行是真实类别，列是预测类别。查看已有报告无需重做最终测试，不会重新加载权重。
 
 ## 训练前先数窗口 · Check windows before training
 

@@ -1,6 +1,6 @@
 # 可选 CPU 组件 · 官方下载索引
 
-仅用于 0.1.8 的 64 位 CPython 3.12。基础导入与检查不需要这些文件。请在获准联网的设备上点击对应系统的 13 个文件链接，将所有文件保存在一个新文件夹里。不解压，不双击，不把不同平台混放，不添加项目数据。下载时保留完整文件名，注意 torch 的 +cpu 和浏览器自动添加的编号。
+仅用于 0.1.9 的 64 位 CPython 3.12。基础导入与检查不需要这些文件。请在获准联网的设备上点击对应系统的 13 个文件链接，将所有文件保存在一个新文件夹里。不解压，不双击，不把不同平台混放，不添加项目数据。下载时保留完整文件名，注意 torch 的 +cpu 和浏览器自动添加的编号。
 
 进入训练页，点击「选择已核验的离线依赖文件夹」。应用会用内置清单复核全部文件的 SHA-256，校验失败不安装。安装只写入当前程序副本。链接失效时请停下，勿用相近版本顶替。安装包可能较大，使用网络前请确认允许下载。仅供本机独立获取，勿将这些库打包转发。
 
@@ -26,7 +26,7 @@ These optional downloads come directly from the locked publisher URLs. Keep all 
 | [torch-2.16.0+cpu-cp312-cp312-win_amd64.whl](https://download-r2.pytorch.org/whl/cpu/torch-2.16.0%2Bcpu-cp312-cp312-win_amd64.whl) | 3ad05a0f6755d26f741ef6433f69e3ce22a7ccb8e2a8a9ec96d1900fa0c49be8 |
 | [typing_extensions-4.16.0-py3-none-any.whl](https://files.pythonhosted.org/packages/49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl) | 481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8 |
 
-## Linux x86-64 · glibc · 训练待验
+## Linux x86-64 · glibc · CPU
 
 | 文件 | SHA-256 |
 | --- | --- |

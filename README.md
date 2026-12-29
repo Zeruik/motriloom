@@ -1,6 +1,6 @@
 ![MotriLoom](motriloom.svg)
 
-# MotriLoom Core · 融训 0.1.8
+# MotriLoom Core · 融训 0.1.9
 
 **MIT 源码预览 · MIT source preview**
 
@@ -10,7 +10,7 @@ Review units, labels and usable windows before training. Save a checklist and co
 
 ## 第一课 · Start here
 
-[固定版本 ZIP](https://github.com/Zeruik/motriloom/archive/refs/tags/v0.1.8.zip) · [tar.gz](https://github.com/Zeruik/motriloom/archive/refs/tags/v0.1.8.tar.gz) · [中文教师指南](MotriLoom-Core/FIRST-LESSON.md) · [Bilingual guide](MotriLoom-Core/README.md)
+[固定版本 ZIP](https://github.com/Zeruik/motriloom/archive/refs/tags/v0.1.9.zip) · [tar.gz](https://github.com/Zeruik/motriloom/archive/refs/tags/v0.1.9.tar.gz) · [中文教师指南](MotriLoom-Core/FIRST-LESSON.md) · [Bilingual guide](MotriLoom-Core/README.md)
 
 1. 完整解压，打开 MotriLoom-Core 里的 First-Lesson.html。离线阅读无需 Python。运行应用需要本机已有 CPython 3.12 和 Tk。Windows 还需 Python 启动器。
    Extract the entire archive. Open First-Lesson.html in a browser for offline instructions. The application requires local CPython 3.12 and Tk, plus the Python launcher on Windows.
@@ -21,11 +21,28 @@ Review units, labels and usable windows before training. Save a checklist and co
 4. 需要训练时才使用 [可选 CPU 下载表](MotriLoom-Core/CPU-LINKS.md)。仅在授权联网时自行下载对应平台 13 个文件，保存到同一文件夹，再在训练页选取。需要 pip。程序按锁定哈希检查并在副本内离线安装。无自动下载或系统级安装。
    For optional training, choose the 13 wheels for your platform and keep them together. Select the folder in Train. Installation uses pip, checks pinned hashes and stays inside the application copy.
 
+## 双表练习 · Clock lesson
+
+01　导入页点「双表练习与模板」。选一个新的本地文件夹。程序生成标记为 SYNTHETIC_ONLY 的两张虚构表格、Blank 空白模板及 Read-me.txt，自动打开练习。模板和练习分开放。离线核对无需训练扩展。
+Choose Clock lesson and a writable local folder. The app creates and opens the synthetic exercise. Keep Blank templates separate. No training extension is needed for review.
+
+02　核对两表的 subject、session、experiment、capture_ms、ms 和 available_ms。视觉帧在 100 ms 采集，120 ms 收到，160 ms 才处理完。140 ms 不可用，180 ms 在同组且帧龄未超限时可用。已映射列中的空值不可用。遇到多个候选列，先返回核对处理完成时间。无证据时取消映射，只能按采集时间离线配对。时钟重置后两表同步更换实验段。
+Use available_ms on both tables. Receipt may precede readiness. A mapped blank is unavailable. With no readiness mapping only offline capture pairing is possible. Keep a shared clock and start a new segment after each reset.
+
+03　点「核对时间与分组」后核对下一行预测。目标 hip_angle_deg，单位度。主表输入为加速度、角速度、电流、扭矩，视觉输入为坡度。窗口 4、步长 1。点「核对设置」。5 段序列只有 3 个独立对象。同一对象不同会话保持同组。应有 13 / 13 / 39 个训练、验证、测试窗口，85 个主表时刻匹配 50 次，其中 40 次沿用早帧。若匹配 70 次，请检查视觉表可用时间。
+Check the next retained hip angle in degrees, window 4 and stride 1. Expect 3 groups, 5 sequences and 50 matches. Save TXT, confirm the preview and reopen project.motriloom to check your settings.
+
+04　点「保存清单」再「确认并预览」。可在此结束。保留整个项目目录，重开时选 project.motriloom。需要训练时先准备对应平台的 13 个锁定文件。点「开始新训练」，暂停后等检查点保存再停止。重开原项目点「继续原运行」。仅在参数确定后做最终测试并导出，再独立回读。
+Stop after review or prepare the 13 pinned CPU wheels. Wait for a saved checkpoint before stopping. Resume the same run. Finalize settings before testing and exporting, then verify independently.
+
+05　报告页选「对照与下一步」。预测误差越小越好，模型减基线为正表示更差。分类准确率和 Macro F1 越高越好，方向相反时逐类看召回率。只用训练和验证组调整。旧测试组不能拿来选参数。回读差为零只说明固定输入结果一致。
+Open Comparison and next steps. Lower forecast errors are better. Higher classification scores are better. Check class recall when the scores disagree. Tune using training and validation only. Never infer accuracy from matching export probes.
+
 ## 内存不足时 · If memory runs low
 
-等程序显示已停止，再关闭窗口。等内存充足后，点「继续项目」选择原来的 project.motriloom，再点「开始或恢复线性基线」。例如显示已保存 1 轮，第 2 轮会从头计算。若已完成训练，只需重试尚未完成的导出或回读。请保留整个项目文件夹。
+等程序显示已停止，再关闭窗口。等内存充足后，点「继续项目」选择原来的 project.motriloom，再点「继续原运行」。例如显示已保存 1 轮，第 2 轮会从头计算。若已完成训练，只需重试尚未完成的导出或回读。请保留整个项目文件夹。
 
-Wait for the stopped status. When memory is available, reopen the original project.motriloom and choose Start or resume. With one saved epoch, training repeats epoch two from the beginning. After training, retry only the pending export or verification. Keep the whole project folder.
+Wait for the stopped status. When memory is available, reopen the original project.motriloom and choose Resume saved run. With one saved epoch, training repeats epoch two from the beginning. After training, retry only the pending export or verification. Keep the whole project folder.
 
 启动 CPU 工作前要求至少 1.25 GiB 可用内存。训练时检查 512 MiB 余量，大数组分配前另计窗口空间。1 MiB 预算仅限制归一化的两块主要临时数组，完整输入和结果仍占内存。解析和单批计算期间停止可能需要等待。
 
@@ -72,16 +89,17 @@ The preview needs no CPU extension. In the JSON review check window_review.issue
 
 ## 重开已有报告 · Read saved results
 
-用「继续项目」打开已完成导出的表格项目。勾选「指标明细」查看分类指标和混淆矩阵或预测误差说明。第 5 步第一行显示权重文件与本机导出摘要的比对结果。不符时请停用这个副本，核对同一次导出的可信备份。缺少权重仍可查看历史报告。摘要损坏、读取失败或文件大小达到 50,000,000 字节时无法核对。历史回读误差即使为零，也只描述过去对固定输入的比较。打开报告不会运行推理。摘要一致不能证明来源、配置或分数可信，也不能识别权重和摘要被一起替换。换文件后请重开项目。
+用「继续项目」打开已完成导出的表格项目。勾选「对照与下一步」查看分类指标和混淆矩阵或预测误差说明。第 5 步第一行显示权重文件与本机导出摘要的比对结果。不符时请停用这个副本，核对同一次导出的可信备份。缺少权重仍可查看历史报告。摘要损坏、读取失败或文件大小达到 50,000,000 字节时无法核对。历史回读误差即使为零，也只描述过去对固定输入的比较。打开报告不会运行推理。摘要一致不能证明来源、配置或分数可信，也不能识别权重和摘要被一起替换。换文件后请重开项目。
 
-Reopen a table project after export. Step 5 shows the saved evaluation and baseline. Use Metric details for the confusion matrix or forecast error guide. The first line compares weights.safetensors with the local SHA-256 in probe.json. If they differ, stop using the copy and check a trusted backup. Missing weights allow historical review. Invalid records, read errors or files of 50,000,000 bytes or more prevent comparison. Even a zero historical probe error cannot verify the current files. No inference runs. Matching hashes cannot authenticate the source, settings or scores, or detect simultaneous replacement. Reopen after changing files.
+Reopen a table project after export. Step 5 shows the saved evaluation and baseline. Use Comparison and next steps for the confusion matrix or forecast error guide. The first line compares weights.safetensors with the local SHA-256 in probe.json. If they differ, stop using the copy and check a trusted backup. Missing weights allow historical review. Invalid records, read errors or files of 50,000,000 bytes or more prevent comparison. Even a zero historical probe error cannot verify the current files. No inference runs. Matching hashes cannot authenticate the source, settings or scores, or detect simultaneous replacement. Reopen after changing files.
 
 ## 实测与限制 · Evidence and limits
 
-- Windows 在独立桌面自动操作安装副本的 Tk 控件，用合成表格核对近似提示、反例、完全重复拦截、TXT、草稿和历史权重状态。测试预设文件选择，未验人工双击。
-  Windows tests used Tk controls on an isolated desktop with supplied file selections. They covered similarity, a negative control, exact blocking, TXT, drafts and saved weight status. Manual launch remains untested.
-- Debian 13 仅验本版源码复制安装及命令行检查，图形界面待验。此次没有重新训练或做新推理，历史报告来自旧合成项目。没有捆绑运行库、权重或训练扩展。
-  Debian 13 coverage for this version is limited to source installation and CLI review. GUI validation is pending. Historical results come from synthetic projects. No new training or inference. No bundled runtimes, weights or training extensions.
+Windows 在独立桌面自动操作 Tk 安装与练习控件，测试提供目录和对话框选择。Debian 13 使用 CPython 3.12 验证源码安装和命令行。未验 Windows 人工双击、Linux 新版图形界面及完整桌面训练。无内置运行库、权重或训练扩展。
+Windows coverage uses automated Tk controls with supplied paths. Debian coverage is installation and CLI only. Manual Windows launch, Linux GUI and full desktop training remain untested. No runtime, weights or training extension included.
+
+开发副本曾以 Debian CPU 完成双表三轮训练、暂停停止、续训、导出及独立回读。角度预测 MAE 16.325°，训练均值基线 2.505°，模型更差。另一项十站点气温偏差练习固定四轮，MAE 0.372°C，基线 0.629°C，仅该留出集有改善。合成练习任务不同，不能横向排名。桌面默认最多 32 轮。最终源码归档没有重训。
+Earlier Debian development builds ran two synthetic CPU checks. The angle exercise paused, stopped and resumed. After three epochs it underperformed the training mean. A separate four-epoch temperature exercise improved only on its own holdout. These tasks are not comparable. Desktop defaults to at most 32 epochs. No retraining on the final archive.
 
 [0.1.4 的低内存对照记录 / Earlier memory and recovery tests](https://github.com/Zeruik/motriloom/tree/v0.1.4)
 

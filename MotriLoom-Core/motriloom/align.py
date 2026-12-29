@@ -11,7 +11,7 @@ from .common import Problem, check, identity, missing, number
 from .demo import ORIGIN
 from .media import RGB
 from .registry import registry
-from .tables import stamp, unit_of
+from .tables import KNOWN, clock_basis, stamp, unit_of
 
 
 @dataclass
@@ -45,6 +45,12 @@ def clock_columns(source, mapping, first=None):
           f"请选择 {source.name} 的时间列和单位。", f"Select the clock and unit for {source.name}.")
     check(len(set(required))==len(required) and set(required)<=fields,
           "时间、人员、会话和实验组应分别指定不同的列。", "Select distinct time and group columns.")
+    check(mapping["time"].strip().casefold() not in KNOWN["receipt"]+KNOWN["visible"],
+          "采集时间不能用接收或可用时间代替。","Select capture time, not receipt or readiness.")
+    if clock_basis(mapping)=="receipt_proxy":
+        check(not any(f.strip().casefold() in KNOWN["visible"] for f in fields),
+              "另有可见时间列，请核对实际处理完成时刻。不要用接收时间替代。",
+              "Use the feature-ready column instead of receipt time.")
     declared = unit_of(mapping["time"])
     check(declared not in ("s","ms","µs","ns") or declared==mapping["time_unit"],
           f"采集时间表头标注为 {declared}，请核对单位或更正表头。",
@@ -83,6 +89,10 @@ def verify_roles(source, mapping, config, secondary=False):
         check(config["target"] in fields and config["target"] not in required,
               "请选择单独的观测目标或分类标签。", "Choose a separate observation target or classification label.")
     inputs = set(mapping["features"])
+    clocks = {f for f in fields if f.strip().casefold() in KNOWN["visible"]+KNOWN["receipt"]}
+    check(not inputs.intersection(clocks) and (secondary or config["target"] not in clocks),
+          "接收和可用时刻只用于核对时间，不能作观测输入或目标。",
+          "Keep receipt and readiness clocks out of features and targets.")
     check(inputs<=fields and not inputs.intersection(required), "输入不能包含时间或分组标识。",
           "Remove clocks and group identifiers from the inputs.")
     if config["task"]=="classification" or secondary:
@@ -166,7 +176,7 @@ def field_rows(src, mapping, stream):
             for f in mapping["features"]]
 
 
-def visible_index(sequence, mapping, stats):
+def visible_index(sequence, mapping, stats, *, include_latest=False):
     offset=mapping.get("offset_ms",0)/1000
     field=mapping.get("visible","")
     pending=[]
@@ -190,7 +200,7 @@ def visible_index(sequence, mapping, stats):
             cursor+=1
         while pending and pending[0][0]<=now:
             last=max(last,heappop(pending)[1])
-        return last
+        return (last,cursor-1) if include_latest else last
     return at
 
 
@@ -234,6 +244,11 @@ def align(project, config):
             stats["time_profiles"][tag]=src.time_profile(mp["time"],mp["time_unit"],mp["person"],mp["session"],mp["experiment"])
             stats["columns"][tag]=src.stats()
     groups = {}
+    if aux:
+        # Mutually exclusive outcomes per raw primary timestamp, before sampling.
+        pairing = dict(current=0, previous=0, no_capture=0, expired=0,
+                       awaiting_ready=0, unknown_ready=0)
+        stats["pairing"] = pairing
     for group, sequence in sorted(seqs.items()):
         points, block = [],0
         secondary = second.get(group,[])
@@ -242,7 +257,7 @@ def align(project, config):
         typical = median(dt) if dt else 0.
         stats["periods_ms"].append(round(1000*typical,6))
         max_gap = config["max_gap_ms"]/1000 if config["max_gap_ms"] else 2.5*typical
-        lookup=visible_index(secondary,aux,stats) if aux else None
+        lookup=visible_index(secondary,aux,stats,include_latest=True) if aux else None
         prev, retained = None,None
         for t,i,row in sequence:
             if prev is not None and t-prev>max_gap+1e-8:
@@ -262,14 +277,24 @@ def align(project, config):
                 features=[None]*len(features)
             match,age = None,None
             if aux:
-                j = lookup(t)
+                j, latest = lookup(t)
                 if j>=0 and 0 <= (t-times[j])*1000 <= aux["max_age_ms"]+1e-6:
                     age = max(0.,(t-times[j])*1000)
                     _,match,other=secondary[j]
                     features.extend(number(other.get(f)) for f in extra)
+                    pairing["current" if j==latest else "previous"]+=1
                     stats["matched"]+=1
                     stats["max_age_ms"]=max(stats["max_age_ms"],round(age,6))
                 else:
+                    if latest < 0:
+                        reason = "no_capture"
+                    elif (t-times[latest])*1000 > aux["max_age_ms"]+1e-6:
+                        reason = "expired"
+                    elif aux.get("visible") and missing(secondary[latest][2].get(aux["visible"])):
+                        reason = "unknown_ready"
+                    else:
+                        reason = "awaiting_ready"
+                    pairing[reason]+=1
                     stats["unmatched"]+=1
                     features.extend([None]*len(extra))
             label=row.get(config["target"])
@@ -294,6 +319,6 @@ def align(project, config):
         groups[group]=points
     if aux:
         stats["unqueried"]=len(mapped.rows)-stats.get("considered",0)
-        check(stats["matched"], "没有落在允许时差内的辅助数据，请核对时钟、偏移和单位。",
-              "No secondary observations matched. Check clock, offset and units.")
+        check(stats["matched"], "没有可配对的视觉记录。请核对可用时间空值、分组、帧龄和时钟单位。",
+              "No secondary observations matched. Check missing ready times, groups, age and clock units.")
     return groups, parts, cols, stats

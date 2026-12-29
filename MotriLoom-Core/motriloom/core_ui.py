@@ -11,7 +11,8 @@ from .project import Project
 from .core_local import install,imported,review_clocks,site,NOTICE,CPU_NOTE
 from .core_local import DRAFT_FILE, check_current, current_config, has_draft, restore_draft, save_review
 from .report import saved_report
-from .checklist import WINDOW_HINTS, checklist, export_text, trace_notice
+from .checklist import WINDOW_HINTS, checklist, export_text, trace_notice, delivery_notice
+from .tables import clock_basis, candidates
 from .core_local import inspect_project
 from .control import TEXT,phase,recovery_text
 
@@ -85,7 +86,12 @@ class Studio:
         label(p,'从一份虚构的双髋观测记录开始。无需摄像头、显卡或联网。\nStart with synthetic sensor and visual features.')
         button(p,'demo','创建合成示例  /  Start a synthetic lesson',self.demo,True)
         button(p,'import','导入 CSV、TSV 或 JSONL  /  Import a local table',self.load)
-        button(p,'pair','导入主表和视觉特征表 / Import two tables',self.pair)
+        pair_row=ttk.Frame(p)
+        pair_row.pack(fill='x')
+        button(pair_row,'pair','导入双表 / Import two tables',self.pair)
+        button(pair_row,'lesson','双表练习与模板 / Clock lesson',self.clock_lesson)
+        for key in ('pair','lesson'):
+            self.buttons[key].pack(side='left',fill='x',expand=True)
         saved=ttk.Frame(p)
         saved.pack(fill='x')
         button(saved,'open','继续项目 / Reopen project',self.reopen)
@@ -153,7 +159,7 @@ class Studio:
         self.audit=label(p,'')
         self.extension=label(p,'')
         button(p,'cpu','选择已核验的离线依赖文件夹  /  Add offline CPU wheels',self.cpu)
-        button(p,'train','开始或恢复线性基线  /  Start or resume baseline',self.train,True)
+        button(p,'train','训练或恢复线性模型  /  Train or resume linear model',self.train,True)
         controls=ttk.Frame(p)
         controls.pack(fill='x')
         button(controls,'pause','暂停或继续  /  Pause or continue',self.pause)
@@ -165,7 +171,7 @@ class Studio:
         button(p,'export','最终测试并导出  /  Evaluate and export',lambda:self.final('export'),True)
         button(p,'verify','独立回读  /  Verify in a new process',lambda:self.final('verify'))
         self.details=tk.BooleanVar(value=False)
-        self.toggle=ttk.Checkbutton(p,text='指标明细 / Metric details',variable=self.details,
+        self.toggle=ttk.Checkbutton(p,text='对照与下一步 / Comparison and next steps',variable=self.details,
                                     command=self.render_report)
         self.toggle.pack(anchor='w',pady=3)
         panel=ttk.Frame(p)
@@ -271,6 +277,33 @@ class Studio:
         parent=pick_folder('选择项目位置 / Save project')
         if parent:self.show(imported(parent,[file]))
 
+    def clock_lesson(self):
+        from .demo import write_pair_lesson, PAIR_INPUTS, PAIR_TARGET, PAIR_FEATURE
+        parent=pick_folder('保存双表练习和空白模板 / Save lesson and blank templates')
+        if not parent:
+            return
+        check(not str(parent).startswith(('\\\\','//')) and not parent.is_symlink() and
+              not parent.is_junction() and parent.is_dir(),
+              '请选择本地目录。','Select a local directory.')
+        if self.project:
+            check(not parent.resolve().is_relative_to(self.project.path),
+                  '请保存在当前项目目录以外。','Save outside the current project.')
+        folder=parent/new_id('Clock')
+        files=write_pair_lesson(folder)
+        p=imported(folder,files)
+        self.show(p,files[0].name)
+        self.banner.configure(text='合成双表 / Synthetic · '+folder.name+' · Read-me.txt')
+        self.task.current(1)
+        self.target.set(PAIR_TARGET)
+        self.window.set('4')
+        self.stride.set('1')
+        for box, table, inputs in [(self.inputs,files[0],PAIR_INPUTS),
+                                   (self.aux_inputs,files[1],(PAIR_FEATURE,))]:
+            for i,name in enumerate(p.table(table.name).fields):
+                if name in inputs:
+                    box.selection_set(i)
+        self.status.set('两表都选 available_ms。120 ms 收到，160 ms 才可用。空白模板在 Blank。 / Use available_ms on both tables. Ready at 160 ms.')
+
     def pair(self):
         files=[]
         for title in ('1 主表 / Primary observations','2 视觉特征表 / Visual features'):
@@ -317,7 +350,9 @@ class Studio:
             names=p.table(role['file']).fields
             for key,w in widgets.items():
                 w.configure(values=['','s','ms','µs','ns','ISO 8601'] if key=='time_unit' else ['']+names)
-                w.set(role.get(key,suggest(names,'visible') if key=='visible' else ''))
+                # Legacy saved mappings without a visibility key mean capture-only.
+                fresh = not p.meta.get('config') and not draft
+                w.set(role.get(key,suggest(names,'visible') if key=='visible' and fresh else ''))
         if aux:
             self.aux_box.configure(text='视觉 / Visual · '+aux['file'])
             self.aux_box.pack(fill='x',before=self.buttons['inspect'])
@@ -355,6 +390,26 @@ class Studio:
             if state=='finished':self.load_report()
             if has_draft(p):
                 self.status.set(self.status.get()+' · 可在导入页检查草稿 / Check draft in Import')
+
+        if not p.meta.get('latest') or draft:
+            warning=self.unselected_clocks()
+            if warning:
+                self.status.set(warning+' · '+self.status.get())
+
+    def unselected_clocks(self):
+        warnings=[]
+        for role,m in zip(('主表 Primary','视觉 Visual'),self.mapping()):
+            if not m or clock_basis(m)!='capture_only':
+                continue
+            fields=candidates(self.project.table(m['file']).fields,'visible')
+            if fields:
+                names=', '.join(f[:36] for f in fields[:3])
+                if len(fields)>3:
+                    names+=' …'
+                warnings.append(f'{role} · {names}')
+        if not warnings:
+            return ''
+        return '未选可用时间 / Unused ready columns · '+' | '.join(warnings)
 
     def draw(self,tab,features):
         self.preview.delete('all')
@@ -394,6 +449,14 @@ class Studio:
             text += f" · 视觉 Visual {rate(report['secondary'])} · 共同序列 Shared {report['shared']}"
             if report['primary_only'] or report['visual_only']:
                 text += f" · 仅主表 / 仅视觉 Unpaired P/V {report['primary_only']} / {report['visual_only']}"
+        modes={clock_basis(m) for m in self.mapping() if m}
+        if 'capture_only' in modes:
+            text+=' · 未映射可用时间，仅作离线配对 / Capture only'
+        elif 'receipt_proxy' in modes:
+            text+=' · 接收时必须已完成处理 / Receipt must equal readiness'
+        warning=self.unselected_clocks()
+        if warning:
+            text=warning+' · '+text
         self.status.set(text+' · 第 3 步选择输入和目标，再点「核对设置」。 / Select inputs and target, then Check settings.')
         self.tabs.select(2)
 
@@ -471,6 +534,26 @@ class Studio:
         check(self.confirm.get(),'请核对并勾选确认。','Confirm the field mapping.')
         try:
             c=self.selection()
+            warning=self.unselected_clocks()
+            if warning and not messagebox.askyesno('核对可用时间 / Check readiness',
+                    warning+'\n请选择特征处理完成时刻。留空会按采集配对，可能提前使用尚未完成的特征。'
+                    '\n选“否”返回修改。仍要仅按采集时间离线配对吗？'
+                    '\nChoose when processing finished. Capture time may include unfinished features.'
+                    '\nSelect No to edit. Continue with offline capture-only pairing?',
+                    default='no',parent=self.root):
+                self.invalidate()
+                self.tabs.select(1)
+                self.status.set(warning+' · 请选择实际处理完成时间。 / Choose when processing finished.')
+                return
+            if any(m and clock_basis(m)=='receipt_proxy' for m in (c['primary'],c['secondary'])):
+                if not messagebox.askyesno('核对接收时间 / Verify receipt',
+                        '请先确认特征在接收时已经可用，之后没有解码或处理延迟。是否有记录可确认？\n'
+                        'Do your records confirm that no processing was needed after receipt?',
+                        default='no',parent=self.root):
+                    self.invalidate()
+                    self.tabs.select(1)
+                    self.status.set('选实际可用时间，未知时取消映射，仅作离线配对。 / Choose readiness or clear for offline pairing.')
+                    return
             r=save_review(self.project,c)
         except Exception:
             self.invalidate()
@@ -505,7 +588,7 @@ class Studio:
         self.run=None
         self.refresh()
         s=r['split_sequences']
-        self.status.set(f"训练 / 验证 / 测试  {s['train']} / {s['validation']} / {s['test']} 条序列   ·   {r['matched']} 条视觉匹配   ·   未查询 Unqueried {r['unqueried']} / {r['secondary_rows']}   ·   缺失 {r['missing']}   ·   迟到 Late {r['late']} · 未知 Unknown {r['unknown_visibility']} · 不证明实时性")
+        self.status.set(delivery_notice(r)+f" 训练 / 验证 / 测试  {s['train']} / {s['validation']} / {s['test']} 条序列   ·   {r['matched']} 条视觉匹配   ·   未查询 Unqueried {r['unqueried']} / {r['secondary_rows']}   ·   缺失 {r['missing']}   ·   迟到 Late {r['late']} · 未知 Unknown {r['unknown_visibility']} · 不证明实时性")
         self.tabs.select(3)
 
     def components(self):

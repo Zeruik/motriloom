@@ -15,6 +15,7 @@ from .common import Problem,check,hash_file,local_file,new_id,read_json,save,ide
 from .project import Project
 from .registry import validate
 from .windows import review_windows, review_traces
+from .tables import clock_basis
 
 BASIC={'.csv','.tsv','.jsonl','.ndjson'}
 NOTICE='基础版支持 CSV、TSV 和 JSONL。视频与 Qt 不随包提供，请导入带时间戳的视觉特征表。 / Video and Qt are separate. Import timestamped features.'
@@ -145,6 +146,8 @@ def inspect_project(project,config=None):
           'unknown_visibility':a['unknown'],'missing_labels':a['unlabelled']}
     info['window_review'] = review_windows(groups, parts, cols, c)
     info['trace_review'] = review_traces(groups, parts, len(cols))
+    info['delivery'] = dict(basis={k:clock_basis(c[k]) for k in ('primary','secondary') if c[k]},
+                            pairing=a.get('pairing'))
     info['config_sha256'] = identity(c)
     info['settings'] = {k:c[k] for k in ('task','target','model','device','seed','epochs','batch',
                                         'learning_rate','scale','missing','sample_ms','max_gap_ms')}
@@ -191,7 +194,7 @@ def check_current(project):
 
 def draft_record(project, c, report):
     # Regenerate the advisory on every open. Keep the v1 eligibility digest stable.
-    structural = {k:v for k,v in report.items() if k != 'trace_review'}
+    structural = {k:v for k,v in report.items() if k not in ('trace_review','delivery')}
     return dict(schema='motriloom.review-draft/1', app=__version__,
                 parent_run=project.meta['latest'], parent_sha256=identity(project.meta['config']),
                 config=c, config_sha256=identity(c), review_sha256=identity(structural),
@@ -257,9 +260,9 @@ def restore_draft(project):
                   '草稿的来源或对齐参数已变。','Draft source or alignment settings changed.')
         _, report = inspect_project(project,c)
         expected = draft_record(project,c,report)
-        if d.get('app') == '0.1.7':
-            # The last public preview used the same structural report and draft schema.
-            expected['app'] = '0.1.7'
+        if d.get('app') in ('0.1.7','0.1.8'):
+            # Earlier source previews used this same structural draft schema.
+            expected['app'] = d['app']
         check(identity(d)==identity(expected),
               '草稿和当前版本的检查结果不一致，请重新预览。',
               'Draft or inspection changed. Preview again.')

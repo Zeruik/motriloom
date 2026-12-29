@@ -70,6 +70,33 @@ def trace_lines(review):
     yield '提示不认定身份，不删样本。可能漏掉局部复制或变速记录。 / No identity inference or deletion. Partial or retimed copies can be missed.'
 
 
+def delivery_notice(report):
+    modes = report['delivery']['basis'].values()
+    if 'capture_only' in modes:
+        return '缺可用时间，仅离线采集配对。 / Offline capture-only pairing.'
+    if 'receipt_proxy' in modes:
+        return '接收代替可用，需确认无处理延迟。 / Receipt proxy. Confirm zero processing delay.'
+    return '按映射的可用时刻核对，未验证实时性。 / Mapped readiness. Real-time use unverified.'
+
+
+def delivery_lines(report):
+    yield delivery_notice(report)
+    for key, mode in report['delivery']['basis'].items():
+        yield STREAMS[key]+' · '+{
+            'capture_only':'未映射，按采集时刻离线配对 / Capture time only',
+            'receipt_proxy':'仅当接收即完成才可用接收列 / Receipt must equal readiness',
+            'mapped':'映射列空值不可用 / Blank ready times excluded',
+        }[mode]
+    q = report['delivery']['pairing']
+    if q is not None:
+        yield f"按主表采集时刻计数，筛选前 Primary instants before filtering {report['rows']}"
+        yield f"匹配最新帧 Latest {q['current']} · 沿用较早帧 Earlier {q['previous']}"
+        yield f"未匹配时看最近采集帧 / When unmatched, classify the latest capture"
+        yield f"尚无同组采集 No capture {q['no_capture']} · 超龄 Expired {q['expired']}"
+        yield f"等待完成 Pending {q['awaiting_ready']} · 可用时刻未知 Unknown ready time {q['unknown_ready']}"
+        yield '请核对两表共同时间基准和复位分段。 / Verify the shared clock and reset boundaries.'
+
+
 def checklist(project, c, report):
     check(report['config_sha256']==identity(c) and c['dataset']==project.dataset_id,
           '设置已更改，请重新核对。','Settings changed. Review again.')
@@ -119,6 +146,7 @@ def checklist(project, c, report):
                 lines.append(f"  输入 Input   {display(col['field'])} [{u}]")
     lines.extend(['单位仅作说明，不转换输入数值。 / Input units are descriptive. No conversion.',
                   '可见时间未知时不能判断实时性。 / Unknown visibility cannot establish real-time availability.',
+                  '', *delivery_lines(report),
                   '', '3   如何隔离？ / How are groups separated?'])
     primary=c['primary']
     isolation=c['group']
