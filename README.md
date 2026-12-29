@@ -1,6 +1,24 @@
 ![MotriLoom](motriloom.svg)
 
-[下载 Starter / Get Starter](https://github.com/Zeruik/motriloom/releases/download/v0.1.10/MotriLoom-Starter-0.1.10.zip) · 解压打开 START.html。卸载请用同版外层 Setup。 / Extract and open START.html. Keep this kit to remove its own copies.
+[下载 Starter / Get Starter](https://github.com/Zeruik/motriloom/releases/download/v0.1.11/MotriLoom-Starter-0.1.11.zip) · 解压打开 START.html。卸载请用同版外层 Setup。 / Extract and open START.html. Keep this kit to remove its own copies.
+
+## 从确认到回读 · Replay
+
+第 3 步打开「核对设置」，检查每列在训练、验证和留出窗口中的有效位置。窗口重叠会重复计数。输入缺失先核对实际可用时间、帧龄和空值。保留清单，确认后再预览。第 5 步展开详情，对照处理快照、各组窗口数和逐类错误。另存 TXT 含字段及类别名，请保存在项目外，分享前检查隐私。
+
+同一对象的多段记录仍属同组。旧报告缺少逐组证据或超过 256 组时不推算。无预测时精确率未知，无真值时召回率未知。两者都无时 F1 显示横线，宏平均按零计。只用验证集选参。评估后可另存草稿，新评估另用独立组。迁移请保留整个项目，包括空的 runs 目录。
+
+开发副本的合成釉面双表在 Windows 确认后，用 Debian CPU 固定种子 42 训练 3 轮。6 组共 60 / 15 / 15 窗，单个留出组模型判对 12 个，多数类基线 9 个。哑光类 6 个漏判 3 个。固定输入独立回读最大差为 0。不可外推，不与下方烘箱反例横比。此包未重训。
+
+In step 3 check availability after matching. Overlapping windows count positions repeatedly. Inspect readiness, age and blanks. Keep the checklist. In step 5 compare the saved snapshot, group counts and per-class errors. Save TXT outside the project and check field names before sharing.
+
+Group counts are unavailable for older reports or above 256 groups. Precision needs predictions and recall needs actuals. When both are absent, F1 displays a dash and contributes zero to macro F1. Tune on validation only. Use fresh groups for new evaluations. Copy all project folders including empty runs.
+
+In one synthetic tile development trial, Windows confirmation and three Debian CPU epochs yielded 12/15 correct vs 9/15 for majority on one held-out group. Three of six matte windows were missed. The independent export probe matched exactly. No field claims or retraining on this kit.
+
+离线重放 / Offline replay from the Core folder with Python 3.12 · python -ISB core.py replay PROJECT
+
+PROJECT 指向项目目录。该操作核对原件、窗口与确认记录。历史页面只核对已保存证据。 / Use the project folder. Replay checks originals and rebuilds windows. History reads saved evidence only.
 
 ## 计划与结果 · Plan and evidence
 
@@ -20,7 +38,7 @@ Python 3.12.10 是 PSF 最后提供二进制安装器的 3.12 版本。之后的
 
 PSF stopped 3.12 binary installers after 3.12.10. Later security releases are source-only. Ask a maintainer to validate a supported local 3.12 environment with Tk and the Windows launcher where applicable. No runtime is bundled. Training wheels are optional.
 
-# MotriLoom Core · 融训 0.1.10
+# MotriLoom Core · 融训 0.1.11
 
 **MIT 源码预览 · MIT source preview**
 
@@ -30,7 +48,7 @@ Review units, labels and usable windows before training. Save a checklist and co
 
 ## 第一课 · Start here
 
-[固定版本 ZIP](https://github.com/Zeruik/motriloom/archive/refs/tags/v0.1.10.zip) · [tar.gz](https://github.com/Zeruik/motriloom/archive/refs/tags/v0.1.10.tar.gz) · [中文教师指南](MotriLoom-Core/FIRST-LESSON.md) · [Bilingual guide](MotriLoom-Core/README.md)
+[固定版本 ZIP](https://github.com/Zeruik/motriloom/archive/refs/tags/v0.1.11.zip) · [tar.gz](https://github.com/Zeruik/motriloom/archive/refs/tags/v0.1.11.tar.gz) · [中文教师指南](MotriLoom-Core/FIRST-LESSON.md) · [Bilingual guide](MotriLoom-Core/README.md)
 
 1. 完整解压，打开 MotriLoom-Core 里的 First-Lesson.html。离线阅读无需 Python。运行应用需要本机已有 CPython 3.12 和 Tk。Windows 还需 Python 启动器。
    Extract the entire archive. Open First-Lesson.html in a browser for offline instructions. The application requires local CPython 3.12 and Tk, plus the Python launcher on Windows.

@@ -1,3 +1,5 @@
+import struct
+import sys
 from array import array
 from collections import Counter
 from hashlib import sha256
@@ -91,9 +93,11 @@ def input_key(points):
     """Local comparison of equal-shaped windows, excluding groups, times and labels.
 
     Inputs are finite numbers or None. Use a distinct missing marker and treat
-    negative zero as zero. No digest or raw values leave this process.
+    negative zero as zero. Only aggregate replay digests persist.
     """
     values = array('d', (nan if v is None else v or 0.0 for point in points for v in point.inputs))
+    if sys.byteorder!='little':
+        values.byteswap()
     return sha256(values).digest()
 
 
@@ -166,7 +170,36 @@ def review_traces(groups, parts, features):
     return result
 
 
-def review_windows(groups, parts, columns, c):
+class WindowReplay:
+    """Bind retained inputs and matching decisions without persisting raw rows."""
+    def __init__(self, columns):
+        self.streams={part:sha256() for part in ('train','validation','test')}
+        self.present={part:[0]*len(columns) for part in self.streams}
+        self.slots=dict.fromkeys(self.streams,0)
+
+    def add(self, part, points, end, key):
+        stream=self.streams[part]
+        stream.update(key)
+        stream.update(struct.pack('<q',end.sample))
+        stream.update(sha256(str(end.label).encode('utf8')).digest())
+        self.slots[part]+=len(points)
+        counts=self.present[part]
+        for p in points:
+            stream.update(struct.pack('<qqd',p.sample,-1 if p.matched is None else p.matched,p.time))
+            for j,x in enumerate(p.inputs):
+                if x is not None:
+                    counts[j]+=1
+
+    def finish(self, project, c):
+        files={f['name']:f['sha256'] for f in project.meta['files']}
+        sources={role:files[c[role]['file']] for role in ('primary','secondary') if c[role]}
+        if c['secondary'] and c['secondary'].get('media_file'):
+            sources['media']=files[c['secondary']['media_file']]
+        return dict(schema='motriloom.windows/1',sources=sources,slots=self.slots,present=self.present,
+                    config=identity(c),windows={k:v.hexdigest() for k,v in self.streams.items()})
+
+
+def review_windows(groups, parts, columns, c, replay=None):
     """Count eligible windows without tensors, fitting, evaluation or held-out label names."""
     width, stride = c['window'], c['stride']
     horizon = c['horizon'] if c['task'] == 'forecast' else 0
@@ -188,7 +221,10 @@ def review_windows(groups, parts, columns, c):
                 counts[part] += 1
                 remaining -= width * len(columns)
                 if not duplicate and remaining >= 0:
-                    key = input_key(seq[i-width+1:i+1])
+                    points=seq[i-width+1:i+1]
+                    key = input_key(points)
+                    if replay is not None:
+                        replay.add(part,points,end,key)
                     duplicate = origins.setdefault(key,part) != part
                     if duplicate:
                         origins.clear()
@@ -224,12 +260,36 @@ def review_windows(groups, parts, columns, c):
                 issues=issues, missing_training_inputs=sorted(absent) if counts['train'] else [], **audit)
 
 
-def prepare(project,c,*,poll=lambda needed: None, budget=SCRATCH):
+def prepare_run(project,c,run,**kwargs):
+    from .common import local_file, read_json
+    path=local_file(run,'reviewed.json')
+    if not path.exists() and not local_file(run,'state.json').exists():
+        # Before the first checkpoint there is no state hash to catch a lost receipt.
+        from .core_local import DRAFT_FILE
+        for filename in ('split-review.json',DRAFT_FILE):
+            saved=local_file(project.path,filename)
+            if saved.exists():
+                preview=read_json(saved)
+                check(not (preview.get('config_sha256')==identity(c) and
+                           ('replay' in preview or 'replay_sha256' in preview)),
+                      '缺少已确认的计划，请恢复完整运行目录。','Missing plan receipt. Restore the complete run.')
+    replay=path.exists() and read_json(path).get('schema')=='motriloom.reviewed/2'
+    if replay:
+        check(run==project.run() and identity(project.meta['config'])==identity(c),
+              '当前项目与运行计划不一致，请恢复原项目。','Project and run plans differ. Restore the original project.')
+    return prepare(project,c,replay=replay,**kwargs)
+
+
+def prepare(project,c,*,poll=lambda needed: None, budget=SCRATCH, coverage=None, replay=False):
     import numpy as np
     poll(0)
     validate('run',c)
     check(c['dataset']==project.dataset_id,'原件有变化','Dataset changed')
-    groups,parts,cols,a=align(project,c)
+    members={} if coverage is not None else None
+    groups,parts,cols,a=align(project,c,membership=members)
+    if members:
+        rows=[Counter() for _ in range(a['independent_groups'])]
+    recorder=WindowReplay(cols) if replay else None
     w=c['window']
     h=c['horizon'] if c['task']=='forecast' else 0
     bins={k:[] for k in ('train','validation','test')}
@@ -244,12 +304,21 @@ def prepare(project,c,*,poll=lambda needed: None, budget=SCRATCH):
             check(origins.setdefault(key,part)==part,'跨集合出现相同输入窗口，请核对重复记录。','Duplicate window across splits.')
             count+=w*len(cols)
             check(count<=MAX_SCALARS,'请增大步长或缩短窗口。','Increase stride or shorten the window.')
+            if recorder:
+                recorder.add(part,points,end,key)
+            if members:
+                rows[members[g]][None if h else end.label]+=1
             bins[part].append(((seq,i),end.label,[points[0].sample,points[-1].sample,end.sample,points[-1].matched]))
     check(all(bins.values()),'有集合没有有效窗口，请缩短窗口并检查目标。','Empty split. Shorten the window or check targets.')
     labels=[] if h else sorted({b[1] for b in bins['train']})
     check(h or 2<=len(labels)<=128,'训练集需有 2–128 个类别。','Use 2–128 training classes.')
     data={}
     a.update(split={identity(g)[:16]:v for g,v in parts.items()},columns_input=cols,counts={},distribution={},labels=labels)
+    if coverage is not None:
+        coverage.update(version=1,rows=None)
+        if members:
+            order=labels or [None]
+            coverage['rows']=[[row[label] for label in order] for row in rows]
     del origins
     stats = None
     for k,b in bins.items():
@@ -270,4 +339,9 @@ def prepare(project,c,*,poll=lambda needed: None, budget=SCRATCH):
         a['counts'][k]=len(y)
         a['distribution'][k]=dict(Counter(y)) if labels else dict(mean=float(np.mean(y)),std=float(np.std(y)))
         data[k]=(z,np.array([labels.index(v) for v in y],dtype='int64') if labels else np.array(y,dtype='float32'),refs)
+    if recorder:
+        a['replay']=recorder.finish(project,c)
+    if coverage is not None:
+        # Bind group order, labels and counts without changing checkpoint data hashes.
+        coverage['digest']=identity([identity(a),coverage['version'],coverage['rows']])
     return data,a

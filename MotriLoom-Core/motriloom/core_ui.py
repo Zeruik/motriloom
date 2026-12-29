@@ -173,9 +173,13 @@ class Studio:
         button(p,'export','最终测试并导出  /  Evaluate and export',lambda:self.final('export'),True)
         button(p,'verify','独立回读  /  Verify in a new process',lambda:self.final('verify'))
         self.details=tk.BooleanVar(value=False)
-        self.toggle=ttk.Checkbutton(p,text='计划、执行与对照 / Plan, execution and comparison',variable=self.details,
+        bar=ttk.Frame(p)
+        bar.pack(fill='x')
+        self.save_txt=ttk.Button(bar,text='另存报告 / Save TXT',command=lambda:self.guard(self.save_report))
+        self.save_txt.pack(side='right')
+        self.toggle=ttk.Checkbutton(bar,text='计划、执行与对照 / Details',variable=self.details,
                                     command=self.render_report)
-        self.toggle.pack(anchor='w',pady=3)
+        self.toggle.pack(side='left',pady=3)
         panel=ttk.Frame(p)
         panel.pack(fill='both',expand=True)
         self.result=tk.Text(panel,height=4,width=10,wrap='word',bg='white',fg=NAVY,relief='flat',
@@ -212,6 +216,9 @@ class Studio:
             self.status.set(str(e)[:350])
             return None
 
+    def holdout_used(self):
+        return bool(self.project and self.project.dataset_id in self.project.meta['holdouts'])
+
     def refresh(self):
         ready=site().is_dir()
         self.extension.configure(text='CPU 扩展已安装 / CPU extension installed' if ready else CPU_NOTE)
@@ -219,9 +226,10 @@ class Studio:
         training=active and self.op=='train'
         for key,b in self.buttons.items():
             state=(training if key in ('pause','stop') else not active)
-            if key=='train' and not self.config:state=False
+            if key=='train' and (not self.config or self.holdout_used()):state=False
             b.configure(state='normal' if state else 'disabled')
-        self.buttons['train'].configure(text='继续原运行 / Resume saved run' if self.run else
+        self.buttons['train'].configure(text='测试集已使用 / Holdout used' if self.holdout_used() else
+                                         '继续原运行 / Resume saved run' if self.run else
                                          '开始新训练 / Start new run')
         for i in range(5):
             enabled=not active or i==self.tabs.index('current')
@@ -242,13 +250,33 @@ class Studio:
     def clear_report(self):
         self.report=None
         self.details.set(False)
+        self.save_txt.configure(state='disabled')
         self.toggle.configure(state='disabled')
         self.render_report()
+
+    def save_report(self):
+        folder=filedialog.askdirectory(title='含字段和类别名，请选项目外的本地目录 / Includes labels. Save outside project.')
+        if not folder:
+            return
+        path=Path(folder)
+        check(not folder.startswith(('\\\\','//')) and not path.resolve().is_relative_to(self.project.path.resolve()),
+              '请选择项目外的本地目录。','Choose a local folder outside this project.')
+        previous=self.report
+        expanded=self.details.get()
+        self.load_report()
+        if expanded and self.report and self.report[1]:
+            self.details.set(True)
+            self.render_report()
+        check(previous==self.report and self.report and self.report[1],
+              '报告已变化，请复核后再保存。','Report changed. Review before saving.')
+        saved=export_text(path,'\n\n'.join(self.report)+'\n','MotriLoom-report')
+        self.status.set('已保存 / Saved · '+saved.name)
 
     def load_report(self):
         self.clear_report()
         self.report=saved_report(self.project,self.run)
         if self.report:
+            self.save_txt.configure(state='normal')
             self.toggle.configure(state='normal')
             self.render_report()
             self.status.set('已打开本地报告 / Saved report · '+self.run.name)
@@ -402,6 +430,8 @@ class Studio:
             if has_draft(p):
                 self.status.set(self.status.get()+' · 可在导入页检查草稿 / Check draft in Import')
 
+        if draft and self.holdout_used():
+            self.status.set('预览草稿 · 测试集已使用。请用新独立组另建项目。 / Draft only. Holdout used. Use fresh groups.')
         if not p.meta.get('latest') or draft:
             warning=self.unselected_clocks()
             if warning:
@@ -583,7 +613,7 @@ class Studio:
             check(self.project is project and self.selection()==c,
                   '选择已变化，请重新核对。','Selection changed. Check again.')
             self.confirm.set(True)
-            self.review()
+            self.review(r.get('replay'))
         def finish():
             win.destroy()
             self.guard(accept)
@@ -597,7 +627,7 @@ class Studio:
         win.grab_set()
         area.focus_set()
 
-    def review(self):
+    def review(self,expected_replay=None):
         check(self.confirm.get(),'请核对并勾选确认。','Confirm the field mapping.')
         try:
             c=self.selection()
@@ -621,7 +651,17 @@ class Studio:
                     self.tabs.select(1)
                     self.status.set('选实际可用时间，未知时取消映射，仅作离线配对。 / Choose readiness or clear for offline pairing.')
                     return
-            r=save_review(self.project,c)
+            if self.project.meta['latest']:
+                check_current(self.project)
+            if self.holdout_used() and (self.project.path/DRAFT_FILE).exists():
+                if not messagebox.askyesno('保留原报告 / Preserve report',
+                        '已有一份预览草稿。仅替换草稿，保留原运行和报告。继续吗？\n'
+                        'Replace the draft only? The saved run and report stay unchanged.',
+                        default='no',parent=self.root):
+                    self.invalidate()
+                    self.status.set('已保留原草稿。 / Existing draft kept.')
+                    return
+            r=save_review(self.project,c,expected_replay)
         except Exception:
             self.invalidate()
             raise
@@ -656,6 +696,8 @@ class Studio:
         self.refresh()
         s=r['split_sequences']
         self.status.set(delivery_notice(r)+f" 训练 / 验证 / 测试  {s['train']} / {s['validation']} / {s['test']} 条序列   ·   {r['matched']} 条视觉匹配   ·   未查询 Unqueried {r['unqueried']} / {r['secondary_rows']}   ·   缺失 {r['missing']}   ·   迟到 Late {r['late']} · 未知 Unknown {r['unknown_visibility']} · 不证明实时性")
+        if self.holdout_used():
+            self.status.set('已保存替代草稿，原报告未改。测试集已使用，请用新的独立组另建项目。 / Draft saved. Holdout used. Start a new project with fresh groups.')
         self.tabs.select(3)
 
     def components(self):
@@ -723,6 +765,14 @@ class Studio:
         self.errors.close()
         code=self.proc.returncode
         self.proc=None
+        if self.op=='export':
+            try:
+                check_current(self.project)
+            except (ValueError,OSError,KeyError,TypeError) as error:
+                self.invalidate()
+                self.refresh()
+                self.status.set(str(error) if isinstance(error,Problem) else '核对记录后重开项目。 / Check records and reopen.')
+                return
         self.refresh()
         if code:
             self.status.set('未完成 / Incomplete · '+err.strip()[-240:])

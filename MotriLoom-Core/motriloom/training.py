@@ -4,7 +4,7 @@ import torch
 from safetensors.torch import save as pack,load_file
 from .common import save,read_json,atomic,check,identity,hash_file
 from .registry import registry
-from .windows import prepare
+from .windows import prepare_run
 
 def train(project,run,emit):
     return guard(run, lambda poll: _train(project,run,emit,poll))
@@ -12,7 +12,7 @@ def train(project,run,emit):
 
 def _train(project,run,emit,poll):
     c=read_json(run/'config.json')
-    data,a=prepare(project,c,poll=poll)
+    data,a=prepare_run(project,c,run,poll=poll)
     from .report import match_review
     reviewed=match_review(run,c,a)
     check(not (run/'model-card.json').exists(),'已有历史报告，请只读查看。','Existing report. Reopen it instead.')

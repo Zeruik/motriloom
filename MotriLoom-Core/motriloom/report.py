@@ -36,7 +36,10 @@ def classification(metrics, labels, total):
         require(count(saved['support']) == support)
         for key, expected in [('precision', precision), ('recall', recall), ('f1', f1)]:
             require(math.isclose(score(saved[key]), expected, abs_tol=1e-9))
-        details.append(f'{i+1}. {label}   N {support}   P {precision:.1%}   R {recall:.1%}   F1 {f1:.3f}')
+        p_text = f'{precision:.1%}' if any(r[i] for r in mat) else '—'
+        r_text = f'{recall:.1%}' if support else '—'
+        f_text = f'{f1:.3f}' if support or p_text != '—' else '—'
+        details.append(f'{i+1}. {label}   N {support}   P {p_text}   R {r_text}   F1 {f_text}')
     accuracy = sum(row[i] for i, row in enumerate(mat)) / total
     macro = sum(f1s) / len(labels)
     require(math.isclose(score(metrics['accuracy']), accuracy, abs_tol=1e-9))
@@ -45,6 +48,66 @@ def classification(metrics, labels, total):
                     '行是真实类别，列是预测类别，顺序同上。 / Actual rows, predicted columns in the order above.'])
     details.extend(f'{i+1}    ' + '  '.join(map(str,row)) for i,row in enumerate(mat))
     return f'准确率 Accuracy {accuracy:.1%}   ·   Macro F1 {macro:.3f}', details
+
+
+def class_review(data, card):
+    """Compare validated counts, without inferring causes or selecting new parameters."""
+    from .checklist import display
+    labels = data['labels']
+    matrix = card['test']['confusion']
+    baseline = card['baseline']['confusion']
+    support = [sum(row) for row in matrix]
+    predicted = [sum(column) for column in zip(*matrix)]
+    total = sum(support)
+    hits = sum(row[i] for i,row in enumerate(matrix))
+    base_hits = sum(row[i] for i,row in enumerate(baseline))
+    delta = hits-base_hits
+    lines = ['逐类对照 / Correct windows by class',
+             f'判对 Correct · 模型 Model {hits}/{total} · 基线 Baseline {base_hits}/{total} · 差 Net {delta:+d}']
+    occupied = [i for i,n in enumerate(predicted) if n]
+    if len(occupied)==1:
+        label = display(labels[occupied[0]])
+        lines.append(f'模型把所有窗口都判为 {label}。 / All predictions were {label}.')
+    dist = data.get('distribution')
+    if dist is None:
+        lines.append('没有训练和验证类别计数，无法核对覆盖情况。 / Training and validation coverage unknown.')
+    else:
+        require(type(dist) is dict)
+        for part in ('train','validation','test'):
+            freq = dist[part]
+            require(type(freq) is dict and set(freq)<=set(labels))
+            require(sum(count(n) for n in freq.values())==count(data['counts'][part]))
+        require([dist['test'].get(label,0) for label in labels]==support)
+        train = [dist['train'].get(label,0) for label in labels]
+        require(min(train)>0)
+        majority = train.index(max(train))
+        require(all(row[majority]==n for row,n in zip(baseline,support)))
+        lines.append('训练集多数类 / Training majority · '+display(labels[majority]))
+    for i,label in enumerate(labels):
+        n = support[i]
+        row = matrix[i]
+        b = baseline[i][i]
+        name = str(i+1)+'. '+display(label)
+        if dist is not None:
+            lines.append(f"{name} · 训练/验证/测试 Train/Val/Test {train[i]}/{dist['validation'].get(label,0)}/{n}")
+        else:
+            lines.append(name)
+        if not n:
+            lines.append('  测试无此类，召回率未知。 / No actual examples. Recall unknown.')
+        else:
+            lines.append(f'  判对 Model {row[i]}/{n} · Baseline {b}/{n} · 差 Net {row[i]-b:+d} · 漏判 Missed {n-row[i]}')
+            if row[i]<n:
+                worst = max(v for j,v in enumerate(row) if j!=i)
+                tied = [j for j,v in enumerate(row) if j!=i and v==worst]
+                # Use matrix indices to avoid repeating large or sensitive label strings.
+                refs = ', '.join(str(j+1) for j in tied)
+                lines.append(f'  最常误判为第 {refs} 类，每类 {worst} 窗。 / Top errors to class numbers {refs}, {worst} each.')
+        if not predicted[i]:
+            lines.append('  没有预测为此类，精确率未知。 / No predictions. Precision unknown.')
+    lines.extend(['— 表示分母为零。沿用历史计分规则，未定义的 F1 在宏平均中按零计。 / Undefined F1 counts as zero in saved macro F1.',
+                  '这是错误分布，不能确定原因。先核对标签和时间对齐，再用训练和验证记录检查类别覆盖。 / Counts cannot establish a cause. Check labels, timing and coverage.',
+                  '第 3 步修改后核对并预览，可另存草稿。原测试集已用，请在新项目中预留独立组。 / Preview edits in step 3 as a draft. Use fresh groups for evaluation.', ''])
+    return lines
 
 
 def forecast(metrics):
@@ -137,6 +200,11 @@ def match_review(run,c,data):
     expected=dict(schema='motriloom.reviewed/1',config=identity(c),dataset=c['dataset'],
                   inputs=identity(data['columns_input']),split=identity(data['split']),
                   groups=data['independent_groups'],counts=data['counts'],rule='split-v1')
+    if receipt.get('schema')=='motriloom.reviewed/2':
+        check(data.get('replay') and receipt.get('replay')==identity(data['replay']),
+              '处理结果与确认时不同，请核对来源、缺失值和配对后重新预览。',
+              'Preprocessing changed. Check sources, missing inputs and matches before reviewing again.')
+        expected.update(schema='motriloom.reviewed/2',replay=identity(data['replay']))
     check(receipt==expected,'实际输入或分组与计划不符，请保留记录，检查原项目。',
           'Inputs or split differ from the saved plan. Check the original project.')
     return identity(receipt)
@@ -165,6 +233,8 @@ def execution_text(project,run):
     model=read_json(local_file(run,'model.json'))
     require(state['config']==identity(c) and state['reviewed']==match_review(run,c,data))
     require(state['data_hash']==identity(data) and state['model_hash']==identity(model))
+    if receipt['schema']=='motriloom.reviewed/2':
+        lines.append('运行与确认的处理快照一致 / Matched window snapshot SHA-256 '+receipt['replay'])
     require(model['model']==c['model'] and model['task']==c['task'] and state['device']=='cpu')
     history=state['history']
     n=len(history)
@@ -193,6 +263,43 @@ def execution_text(project,run):
                   '输入列 SHA-256 '+receipt['inputs'],'分组 SHA-256 '+receipt['split'],
                   '仅核对本地记录一致性。 / Local consistency only.'])
     return '\n'.join(lines)
+
+
+def group_review(data,card):
+    lines=['独立组的有效窗口数 / Usable windows by independent group',
+           '同组窗口可重叠。仅用验证集选参，不能反复用留出集选参。 / Windows may overlap. Tune on validation only.']
+    labels=data['labels']
+    if labels:
+        lines.append('无预测时精确率未知，无真值时召回率未知。两者都无时 F1 未定义，宏平均仍计零。 / No predictions: P unknown. No actuals: R unknown. Neither: F1 undefined, counted as zero in macro F1.')
+    if 'coverage' not in card:
+        return lines+['旧记录未保存逐组计数，覆盖未知。 / Group counts unknown in this report.']
+    info=card['coverage']
+    n=count(data['independent_groups'])
+    require(n>=3 and type(info) is dict and type(info['version']) is int and info['version']==1)
+    rows=info['rows']
+    check(info['digest']==identity([identity(data),info['version'],rows]),
+          '组计数或数据卡已变化。请核对同一次运行的原始报告和数据卡。',
+          'Group counts or data card changed. Check both original cards from the same run.')
+    if n>256:
+        require(rows is None)
+        return lines+['超过 256 组，未保存逐组计数。 / Group counts omitted above 256 groups.']
+    require(type(rows) is list and len(rows)==n)
+    if labels:
+        lines.append('各列对应下方分类明细的编号。 / Class numbers follow Class details.   '+'  '.join('C'+str(i+1) for i in range(len(labels))))
+    k=max(1,round(.2*n))
+    for part,title,start,end in [('train','训练',0,n-2*k),('validation','验证',n-2*k,n-k),('test','留出',n-k,n)]:
+        totals=[0]*(len(labels) or 1)
+        lines.append(f'{title} {part} · {end-start} 组 / groups')
+        for j in range(start,end):
+            row=rows[j]
+            require(type(row) is list and len(row)==len(totals))
+            for i,value in enumerate(row):
+                totals[i]+=count(value)
+            lines.append(f'G{j+1:03}   N {sum(row)}'+('   |   '+'  '.join(map(str,row)) if labels else ''))
+        require(sum(totals)==count(data['counts'][part]))
+        if labels:
+            require(totals==[data['distribution'][part].get(label,0) for label in labels])
+    return lines
 
 
 def saved_report(project, run):
@@ -240,7 +347,8 @@ def saved_report(project, run):
             record=execution_text(project,run)
         else:
             record='旧报告未保存独立计划，无法核对实际执行。 / No saved plan snapshot. Execution unverified.'
-        details = guidance + [record] + details
+        comparison = class_review(data,card) if labels else []
+        details = comparison + group_review(data,card) + guidance + [record] + details
         summary = [weight_status(run), verdict, f'{source}   ·   留出测试 / Held-out test   ·   {total} 个窗口 / windows',
                    '本次只读历史结果，未运行推理。 / Saved results. No new inference.',
                    '模型 Model   '+model, '基线 Baseline   '+base, note,
@@ -257,6 +365,8 @@ def saved_report(project, run):
         details.extend(['','摘要只核对权重与本地 probe.json，不能证明来源或评估结果。 / A local hash cannot authenticate the source or metrics.',
                         f"可见时间未知 Unknown {count(data['unknown'])}   ·   迟到 Late {count(data['late'])}",
                         '报告来自本地记录，本次没有重新评估。 / Saved results only. No new evaluation.'])
+        if card.get('fixture') is True:
+            summary.insert(0,'构造示例，未训练 / Constructed fixture, no training')
         return '\n'.join(summary), '\n'.join(details)
     except (KeyError, TypeError, ValueError, OSError, OverflowError, RecursionError, IndexError) as exc:
         raise Problem('报告缺失、损坏或与项目不符。请核对原项目的 runs 文件夹。',

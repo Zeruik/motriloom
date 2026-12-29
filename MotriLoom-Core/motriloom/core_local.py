@@ -145,7 +145,11 @@ def inspect_project(project,config=None):
           'split_sequences':split,'inputs':cols,'rates':a['time_profiles'],
           'matched':a['matched'],'missing':a['missing_values'],'late':a['late'],
           'unknown_visibility':a['unknown'],'missing_labels':a['unlabelled']}
-    info['window_review'] = review_windows(groups, parts, cols, c)
+    from .windows import WindowReplay
+    replay=WindowReplay(cols)
+    info['window_review'] = review_windows(groups, parts, cols, c, replay)
+    if not set(info['window_review']['issues']).intersection(('duplicate','budget')):
+        info['replay']=replay.finish(project,c)
     info['trace_review'] = review_traces(groups, parts, len(cols))
     info['delivery'] = dict(basis={k:clock_basis(c[k]) for k in ('primary','secondary') if c[k]},
                             pairing=a.get('pairing'))
@@ -189,25 +193,32 @@ def check_current(project):
           '项目已变化，请重开后再预览。','Project changed. Reopen before reviewing.')
     if project.meta['latest']:
         current_config(project)
+        # The export worker commits the holdout while the Tk window remains open.
+        ledger=disk.get('holdouts')
+        check(type(ledger) is dict and all(ledger.get(k)==v for k,v in project.meta['holdouts'].items()),
+              '留出集记录已变化，请核对原项目。','Holdout record changed. Check the original project.')
+        project.meta['holdouts']=ledger
     else:
         check(identity(disk)==identity(project.meta),'请重新打开项目。','Reopen the project.')
 
 
 def draft_record(project, c, report):
     # Regenerate the advisory on every open. Keep the v1 eligibility digest stable.
-    structural = {k:v for k,v in report.items() if k not in ('trace_review','delivery')}
-    return dict(schema='motriloom.review-draft/1', app=__version__,
+    structural = {k:v for k,v in report.items() if k not in ('trace_review','delivery','replay')}
+    return dict(replay_sha256=identity(report.get('replay')),schema='motriloom.review-draft/1', app=__version__,
                 parent_run=project.meta['latest'], parent_sha256=identity(project.meta['config']),
                 config=c, config_sha256=identity(c), review_sha256=identity(structural),
                 window_review=report['window_review'])
 
 
-def save_review(project, c):
+def save_review(project, c, expected_replay=None):
     """A subsequent preview must not replace the review belonging to an earlier run."""
     check_current(project)
     check(c.get('target'),'请先在第 3 步选择明确的预测目标或标签。','Choose a target or label in step 3.')
     validate('run', c)
     _, report = inspect_project(project, c)
+    check(expected_replay is None or expected_replay==report.get('replay'),
+          '处理结果已变化，请重新核对。','Preprocessing changed. Review again.')
     if project.meta['latest']:
         save(local_file(project.path,DRAFT_FILE), draft_record(project,c,report))
     else:
@@ -222,6 +233,45 @@ def save_review(project, c):
     return report
 
 
+def _receipt(project,c,report):
+    split={identity([a['person'],a['session'],a['experiment']])[:16]:a['split']
+           for a in report['assignments']}
+    check(report.get('replay') and report['replay']['config']==identity(c),
+          '缺少处理快照，请重新预览。','Review again to capture preprocessing.')
+    receipt=dict(schema='motriloom.reviewed/2',replay=identity(report['replay']),config=identity(c),dataset=project.dataset_id,
+                 inputs=identity(report['inputs']),split=identity(split),groups=report['groups'],
+                 counts=report['window_review']['counts'],rule=report['rule'])
+    return receipt
+
+
+def _check_preview(project,c,saved):
+    _,fresh=inspect_project(project,c)
+    check(identity(saved)==identity(fresh) and not fresh['window_review']['issues'] and fresh.get('replay'),
+          '预览或处理结果已变化，请重新核对设置。','Preprocessing changed. Review settings again.')
+    return fresh
+
+
+def replay_saved(project):
+    """Rebuild eligible windows without NumPy or training. Never approve a new plan."""
+    check_current(project)
+    c=current_config(project)
+    run=project.run() if project.meta.get('latest') else None
+    path=local_file(run,'reviewed.json') if run else local_file(project.path,'split-review.json')
+    saved=read_json(path) if path.exists() else {}
+    check(saved.get('replay'),'没有已确认的处理快照。旧运行请保留原件。','No saved preprocessing snapshot. Preserve old runs.')
+    if run:
+        _,report=inspect_project(project,c)
+        check(not report['window_review']['issues'] and identity(saved)==identity(_receipt(project,c,report)),
+              '运行确认记录与重放结果不符。请核对原项目。','Preprocessing changed. Check the original run.')
+        if local_file(run,'state.json').exists():
+            from .report import execution_text
+            execution_text(project,run)
+    else:
+        report=_check_preview(project,c,saved)
+    expected=identity(report['replay'])
+    return dict(matched=True,sha256=expected,slots=report['replay']['slots'],present=report['replay']['present'])
+
+
 def reviewed_run(project,c):
     """Freeze the saved preview, not current widget values or a prior run."""
     check_current(project)
@@ -232,15 +282,11 @@ def reviewed_run(project,c):
         saved,report=restore_draft(project)
     else:
         saved=current_config(project)
-        report=read_json(local_file(project.path,'split-review.json'))
+        report=_check_preview(project,saved,read_json(local_file(project.path,'split-review.json')))
     check(c['confirmed'] and identity(c)==identity(saved)==report['config_sha256']
           and not report['window_review']['issues'],
           '计划已变或存在问题。请重新核对划分。','Review the split again before starting.')
-    split={identity([a['person'],a['session'],a['experiment']])[:16]:a['split']
-           for a in report['assignments']}
-    receipt=dict(schema='motriloom.reviewed/1',config=identity(c),dataset=project.dataset_id,
-                 inputs=identity(report['inputs']),split=identity(split),groups=report['groups'],
-                 counts=report['window_review']['counts'],rule=report['rule'])
+    receipt=_receipt(project,c,report)
     return project.new_run(c,reviewed=receipt)
 
 
@@ -284,7 +330,9 @@ def restore_draft(project):
                   '草稿的来源或对齐参数已变。','Draft source or alignment settings changed.')
         _, report = inspect_project(project,c)
         expected = draft_record(project,c,report)
-        if d.get('app') in ('0.1.7','0.1.8','0.1.9'):
+        if 'replay_sha256' not in d:
+            expected.pop('replay_sha256')
+        if d.get('app') in ('0.1.7','0.1.8','0.1.9','0.1.10'):
             # Earlier source previews used this same structural draft schema.
             expected['app'] = d['app']
         check(identity(d)==identity(expected),

@@ -1,5 +1,23 @@
 # 融训第一课 · 用一套虚构记录完成离线分析
 
+## 从确认到回读 · Replay
+
+第 3 步打开「核对设置」，检查每列在训练、验证和留出窗口中的有效位置。窗口重叠会重复计数。输入缺失先核对实际可用时间、帧龄和空值。保留清单，确认后再预览。第 5 步展开详情，对照处理快照、各组窗口数和逐类错误。另存 TXT 含字段及类别名，请保存在项目外，分享前检查隐私。
+
+同一对象的多段记录仍属同组。旧报告缺少逐组证据或超过 256 组时不推算。无预测时精确率未知，无真值时召回率未知。两者都无时 F1 显示横线，宏平均按零计。只用验证集选参。评估后可另存草稿，新评估另用独立组。迁移请保留整个项目，包括空的 runs 目录。
+
+开发副本的合成釉面双表在 Windows 确认后，用 Debian CPU 固定种子 42 训练 3 轮。6 组共 60 / 15 / 15 窗，单个留出组模型判对 12 个，多数类基线 9 个。哑光类 6 个漏判 3 个。固定输入独立回读最大差为 0。不可外推，不与下方烘箱反例横比。此包未重训。
+
+In step 3 check availability after matching. Overlapping windows count positions repeatedly. Inspect readiness, age and blanks. Keep the checklist. In step 5 compare the saved snapshot, group counts and per-class errors. Save TXT outside the project and check field names before sharing.
+
+Group counts are unavailable for older reports or above 256 groups. Precision needs predictions and recall needs actuals. When both are absent, F1 displays a dash and contributes zero to macro F1. Tune on validation only. Use fresh groups for new evaluations. Copy all project folders including empty runs.
+
+In one synthetic tile development trial, Windows confirmation and three Debian CPU epochs yielded 12/15 correct vs 9/15 for majority on one held-out group. Three of six matte windows were missed. The independent export probe matched exactly. No field claims or retraining on this kit.
+
+离线重放 / Offline replay from the Core folder with Python 3.12 · python -ISB core.py replay PROJECT
+
+PROJECT 指向项目目录。该操作核对原件、窗口与确认记录。历史页面只核对已保存证据。 / Use the project folder. Replay checks originals and rebuilds windows. History reads saved evidence only.
+
 ## 计划与结果 · Plan and evidence
 
 第 2 步核对分组、采集时间和单位。多列候选时查记录说明。收到数据不代表处理完成。没有可用时间证据请留空，仅离线配对。单位冲突时先核对原始说明，在副本里同时修正数值与单位。不要把同一对象的不同会话当成独立对象。
@@ -22,7 +40,7 @@ PSF stopped 3.12 binary installers after 3.12.10. Later security releases are so
 
 ## 打开程序
 
-- **公开源码预览**。下载 [固定 v0.1.10 ZIP](https://github.com/Zeruik/motriloom/archive/refs/tags/v0.1.10.zip)，选择「全部解压」。打开 MotriLoom-Core 文件夹，双击 Setup.cmd，选安装父目录，然后在新副本里打开 MotriLoom.cmd。Windows 需要预先装好 64 位 Python 3.12、Tk、Python 启动器，训练还需要 pip。可请管理员从 [PSF 3.12 安全维护说明](https://www.python.org/downloads/release/python-31211/) 确认适用版本与安全更新，检查安装程序的发行方和数字签名。不要关闭系统保护。没有符合要求的环境时先暂停。
+- **公开源码预览**。下载 [固定 v0.1.11 ZIP](https://github.com/Zeruik/motriloom/archive/refs/tags/v0.1.11.zip)，选择「全部解压」。打开 MotriLoom-Core 文件夹，双击 Setup.cmd，选安装父目录，然后在新副本里打开 MotriLoom.cmd。Windows 需要预先装好 64 位 Python 3.12、Tk、Python 启动器，训练还需要 pip。可请管理员从 [PSF 3.12 安全维护说明](https://www.python.org/downloads/release/python-31211/) 确认适用版本与安全更新，检查安装程序的发行方和数字签名。不要关闭系统保护。没有符合要求的环境时先暂停。
 - **Linux**。本版在 Debian 13 和 CPython 3.12.16 上检查了安装和命令行，图形界面待验。请管理员用系统认可的渠道提前准备好依赖。解压后在文件属性中允许执行 MotriLoom.sh，选择运行。文件管理器不提供运行选项时请管理员准备启动入口。图形会话、权限和字体会因发行版而异。
 
 ## 双表练习 · Clock lesson

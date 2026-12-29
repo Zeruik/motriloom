@@ -3,7 +3,7 @@ import torch
 from safetensors.torch import load_file
 from .common import read_json,save,atomic,identity,check,hash_file,local_file
 from .registry import registry
-from .windows import prepare
+from .windows import prepare_run
 
 def probe(model,spec):
     x=torch.linspace(-1,1,steps=spec['window']*spec['features']*6).reshape(3,spec['window'],-1)
@@ -33,7 +33,8 @@ def export(project,run,emit):
     src=local_file(run,'epoch-'+str(int(state['best_epoch']))+'.safetensors')
     model.load_state_dict(load_file(src))
     model.eval()
-    data,a=prepare(project,c)
+    coverage={}
+    data,a=prepare_run(project,c,run,coverage=coverage)
     from .report import match_review
     reviewed=match_review(run,c,a)
     check(state.get('reviewed')==reviewed and (not reviewed or
@@ -48,7 +49,7 @@ def export(project,run,emit):
     base=np.tile(np.bincount(train,minlength=len(labels)),(len(y),1)) if labels else np.full((len(y),1),train.mean())
     with torch.no_grad():pred=model(torch.from_numpy(x)).numpy()
     evaluate=registry.get('Evaluator','holdout')
-    report=dict(test=evaluate(y,pred,labels),baseline=evaluate(y,base,labels),origin=a['origin'],
+    report=dict(coverage=coverage,test=evaluate(y,pred,labels),baseline=evaluate(y,base,labels),origin=a['origin'],
                 limitation='Offline observations only. Synthetic results do not establish real-world performance.')
     if reviewed:
         report['execution']=identity(state)

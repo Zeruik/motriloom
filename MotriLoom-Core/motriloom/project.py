@@ -181,6 +181,9 @@ class Project:
     def new_run(self, config, *, reviewed=None):
         check(config["dataset"]==self.dataset_id, "数据已变更，请重新检查。", "Data changed. Review again.")
         project = Project(self.path)
+        if reviewed is not None:
+            check(self.dataset_id not in project.meta["holdouts"],
+                  "留出集已使用。请保留原报告，另用独立组建项目。","Holdout already used. Use fresh groups.")
         self.meta["holdouts"] = project.meta["holdouts"]
         run = local_file(self.runs, new_id())
         run.mkdir()

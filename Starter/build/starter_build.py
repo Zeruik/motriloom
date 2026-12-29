@@ -1,4 +1,4 @@
-"""Build an offline companion for the fixed, audited v0.1.10 source tree."""
+"""Build an offline companion for the fixed, audited v0.1.11 source tree."""
 from pathlib import Path
 import hashlib
 import io
@@ -23,8 +23,8 @@ def pack(entries):
 
 def build(root):
     sums=(root/'SHA256SUMS').read_bytes()
-    if sha(sums)!='ac2ab6938db004d2f2374be568e3c9e76297c81a2a0f23a601adbd3d0f9c7a7d':
-        raise ValueError('Expected public v0.1.10')
+    if sha(sums)!='d0facda47a8866d4b30e0a78e72c4c4a9eea8605d10afc3629db4a9a6f910967':
+        raise ValueError('Expected public v0.1.11')
     core={}
     for line in sums.decode().splitlines():
         h,n=line.split('  ',1)

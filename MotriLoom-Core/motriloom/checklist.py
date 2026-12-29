@@ -193,6 +193,24 @@ def checklist(project, c, report):
             if col['stream']==key:
                 u = '未知 Unknown' if col['unit']=='unknown' else display(col['unit'])
                 lines.append(f"  输入 Input   {display(col['field'])} [{u}]")
+    replay=report.get('replay')
+    if replay:
+        lines.extend(['','配对与滑窗后的可用量 / Usable inputs after matching and windowing',
+                      '按窗口内位置计数，重叠行重复计。 / Overlap counts repeatedly. Train | Validation | Test',
+                      '缺失位置送入 0，另附有效标记。全空行会断开窗口。 / Missing: zero with presence mask. Empty rows break windows.'
+                      if c['missing']=='mask' else '任一输入缺失即断开窗口。 / Any missing input breaks the window.',
+                      f"最小保留间隔 Minimum spacing {c['sample_ms']} ms · 跳行，不插值 / No interpolation"])
+        for j,col in enumerate(report['inputs']):
+            values=[]
+            for part in ('train','validation','test'):
+                n,total=replay['present'][part][j],replay['slots'][part]
+                values.append(f'{n}/{total}' if total else '—')
+            lines.append(f"{col['stream']} · {display(col['field'])}   "+' | '.join(values))
+            if not replay['present']['train'][j] and replay['slots']['train']:
+                lines.append('训练窗没有此输入，请查配对时刻和缺失值。 / No training observations. Check readiness and blanks.')
+        for role,digest in replay['sources'].items():
+            lines.append(f'原件 Source {role} SHA-256  {digest}')
+        lines.append('处理快照 Window replay SHA-256  '+identity(replay))
     lines.extend(['单位仅作说明，不转换输入数值。 / Input units are descriptive. No conversion.',
                   '可见时间未知时不能判断实时性。 / Unknown visibility cannot establish real-time availability.',
                   '', *delivery_lines(report),
@@ -233,11 +251,11 @@ def checklist(project, c, report):
     return '\n'.join(lines)+'\n'
 
 
-def export_text(folder, text):
+def export_text(folder, text, prefix="MotriLoom-check"):
     check(not str(folder).startswith(('\\\\','//')) and not folder.is_symlink() and
           not folder.is_junction() and folder.is_dir(),
           '请选择本地目录。','Select a local directory.')
-    path=local_file(folder,new_id('MotriLoom-check')+'.txt')
+    path=local_file(folder,new_id(prefix)+'.txt')
     with path.open('x',encoding='utf-8-sig',newline='\n') as out:
         out.write(text)
     return path

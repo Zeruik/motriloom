@@ -153,7 +153,7 @@ def index_rows(rows, mapping):
     return groups
 
 
-def split_groups(groups, level):
+def split_groups(groups, level, membership=None):
     """Connected components keep a person together even when experiments span subjects."""
     parent = {g:g for g in groups}
     owners = {}
@@ -188,6 +188,8 @@ def split_groups(groups, level):
     parts = {g:name for root,name in zip(order,names) for g in components[root]}
     for uid, g in owners.items():
         assert parts[g]==parts[find(g)]
+    if membership is not None and n <= 256:
+        membership.update((g,j) for j,root in enumerate(order) for g in components[root])
     return parts,n
 
 
@@ -243,12 +245,12 @@ def check_subject_overlap(source, mapping, seqs, parts):
                       f"Possible subject overlap in {field}. Verify person mapping in step 2.")
 
 
-def align(project, config):
+def align(project, config, *, membership=None):
     primary, aux = config["primary"],config["secondary"]
     source = project.table(primary["file"],config["options"])
     verify_roles(source,primary,config)
     seqs = index_rows(source.rows,primary)
-    parts,n_independent = split_groups(seqs,config["group"])
+    parts,n_independent = split_groups(seqs,config["group"],membership)
     check_subject_overlap(source,primary,seqs,parts)
     cols = field_rows(source,primary,"primary")
     raw_features = list(primary["features"])
