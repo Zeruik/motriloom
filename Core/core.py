@@ -20,10 +20,38 @@ def main():
         print(advice(info))
         print('检查未启动训练。 / Diagnostic only. No training started.')
         return 0
-    if args and args[0] in ('worksheet','worksheet-check','exchange-save','exchange-check','exchange','handoff','template','execution','replay','plan','inspect','inspect-draft','checklist','checklist-draft'):
+    if args and args[0] in ('plan-receive','plan-copy','plan-stage','plan-save','plan-check','readiness','worksheet','worksheet-check','exchange-save','exchange-check','exchange','handoff','template','execution','replay','plan','inspect','inspect-draft','checklist','checklist-draft'):
         from motriloom.common import Problem
         from motriloom.project import Project
         try:
+            if args[0] in ('plan-receive','plan-copy'):
+                from motriloom.receiving import finish,receive,copy_lesson,output
+                from motriloom.receiving import open_project
+                if args[0]=='plan-copy' and len(args)==4:
+                    project=open_project(Path(args[1]))
+                    print(copy_lesson(project,project.meta.get('config'),Path(args[2]),Path(args[3])).file)
+                    return 0
+                if args[0]!='plan-receive' or not 3<=len(args)<=6:
+                    raise Problem('请提供项目、交接单与选项。','Check project, receipt and options.')
+                opts=args[3:]
+                dest=None
+                if len(opts)>=2 and opts[-2]=='--out':
+                    dest=Path(opts[-1])
+                    opts=opts[:-2]
+                if len(opts)>1 or '--out' in opts:
+                    raise Problem('请核对选项。','Use [WHEELS] [--out NEW.json].')
+                project=open_project(Path(args[1]))
+                report=finish(receive(project,project.meta.get('config'),Path(args[2]),Path(opts[0]) if opts else None))
+                if dest:output(project,dest,report)
+                print(json.dumps(report,ensure_ascii=False,allow_nan=False))
+                return 0
+            if args[0] in ('plan-save','plan-check'):
+                from motriloom.plan_pass import exchange
+                if len(args)!=3:
+                    raise Problem('请提供项目和交接单。','Supply PROJECT and FILE.mlplan.')
+                project=Project(Path(args[1]))
+                print(exchange(project,project.meta.get('config'),Path(args[2]),save=args[0]=='plan-save'))
+                return 0
             if args[0] in ('worksheet','worksheet-check'):
                 from motriloom.lesson_review import worksheet,verify_text
                 if len(args)!=(3 if args[0]=='worksheet-check' else 2):
@@ -62,6 +90,14 @@ def main():
                 raise Problem('请选择一个项目目录。','Choose one project directory.')
             inspect=restore_draft if args[0].endswith('-draft') else inspect_project
             project=Project(Path(args[1]))
+            if args[0]=='plan-stage':
+                from motriloom.plan_pass import stage
+                print(stage(project))
+                return 0
+            if args[0]=='readiness':
+                from motriloom.readiness import review
+                print(review(project,project.meta.get('config')))
+                return 0
             if args[0]=='execution':
                 from motriloom.report import execution_text, saved_report
                 if not project.meta['latest']:
@@ -99,6 +135,12 @@ def main():
     elif args and args[0] in ('train','export','verify'):
         if not site().is_dir():
             raise SystemExit('未安装 CPU 扩展 / CPU extension not installed')
+        if args[0]=='train':
+            from motriloom.readiness import environment
+            from motriloom.welcome import inspect_host
+            ok,details=environment(inspect_host())
+            if not ok:
+                raise SystemExit(details)
         sys.path.append(str(site()))
         from motriloom.common import limit_threads
         limit_threads()
@@ -106,18 +148,29 @@ def main():
         admit(memory())
         from motriloom.cli import main as worker
         return worker()
-    elif args in ([],['setup']):
+    elif args in ([],['setup'],['inbox']):
         try:
             import tkinter as tk
             from motriloom.core_ui import desktop
         except ImportError as exc:
             if exc.name not in ('tkinter','_tkinter'):
                 raise
+            if args==['inbox']:
+                print('离线接收 / Offline: core.py plan-receive PROJECT FILE.mlplan',file=sys.stderr)
             print('缺少 Tk。请维护者检查 Python 3.12 的 Tk 组件。 / Ask your maintainer to check Python 3.12 and Tk.',file=sys.stderr)
             return 2
         try:
+            if args==['inbox']:
+                from motriloom.receive_ui import inbox
+                root=tk.Tk()
+                root.withdraw()
+                inbox(root,standalone=True)
+                root.mainloop()
+                return 0
             return desktop(bool(args))
         except tk.TclError:
+            if args==['inbox']:
+                print('离线接收 / Offline: core.py plan-receive PROJECT FILE.mlplan',file=sys.stderr)
             print('无法使用图形界面。请在本地图形桌面重开并检查 Tk。 / Open on a local desktop. 请运行离线检查 / Run python3.12 core.py doctor or see START-HERE.txt.',file=sys.stderr)
             return 2
     else:

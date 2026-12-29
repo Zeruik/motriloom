@@ -1,0 +1,57 @@
+{
+  "bomFormat": "CycloneDX",
+  "components": [
+    {
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "Kinet synthetic handoff receipt constants",
+      "type": "data",
+      "version": "bad1c3c164d6a89bf661922357091389c1ca4be2"
+    },
+    {
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "Kinet synthetic cart and expired decision examples",
+      "type": "data",
+      "version": "0.10.0"
+    },
+    {
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "MotriLoom Core",
+      "type": "application",
+      "version": "0.1.15rc2"
+    }
+  ],
+  "metadata": {
+    "component": {
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "MotriLoom Starter",
+      "type": "application",
+      "version": "0.1.15rc2"
+    }
+  },
+  "specVersion": "1.5",
+  "version": 1
+}

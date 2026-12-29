@@ -1,8 +1,8 @@
 # 融训第一课 · 用一套虚构记录完成离线分析
 
-## 0.1.14 · 托盘练习 / First lesson
+## 0.1.15rc2 · 托盘练习 / First lesson
 
-需要已有受维护的 Python 3.12、Tk，Windows 另需 Python 启动器。先用 Check 检查 Starter，再用 Setup 安装独立副本。保留旧版，项目放在程序外。无需训练组件。若缺少依赖，请维护者查看 Prepare.html 或 Core 的 CPU-LINKS.md。请勿自行安装来源不明的运行库。
+需要已有受维护的 Python 3.12、Tk，Windows 另需 Python 启动器。直接解压 Core 或使用配套 Setup 安装独立副本。保留旧版，项目放在程序外。无需训练组件。若缺少依赖，请维护者查看 CPU-LINKS.md。请勿自行安装来源不明的运行库。
 
 首次使用向导 → 托盘练习 → 核对时间与分组 → 核对设置 → 确认并预览 → 练习总结 → 导出 TXT。时间单位选 ms，托盘选 subject。映射选错可修正和撤销。1 个空电压值因窗口重叠影响 2 个训练位置。保存的是计划，没有模型分数。重开项目后选复算计划，再核验 TXT。打印用文本编辑器，请保留原件。
 
@@ -22,13 +22,13 @@ Source preview. Supply maintained Python 3.12 and Tk plus the Windows launcher o
 
 ## 先核对，再复算 / Review and verify
 
-运行需已有受维护的 Python 3.12、Tk 和 Windows 上的 Python 启动器。以下练习无需 PyTorch。选择外层 Setup 安装到新目录。项目留在程序外。回退请重开旧副本，用各自版本的外层 Setup 移除对应安装。
+运行需已有受维护的 Python 3.12、Tk 和 Windows 上的 Python 启动器。以下练习无需 PyTorch。源码直接打开 MotriLoom。仅完整 Kit 可用 Setup 安装到新目录。项目留在程序外。回退请重开旧副本，用各自版本的外层 Setup 移除对应安装。
 
 第一步选「交换包」→「生成练习」。选择空文件夹，复制温湿度摘要到上方，点温湿度并打开 climate.mlpair。train 有 1/4 对通过。点「另存决策清单」保存到新文件。重开交换包，用原摘要选回原包，再点「复算清单」。分拣 sorting.mlpair 应为 0/3，先查证据迟到和采集区间差。请看安装目录的 EXCHANGE.md。
 
 留出只列总数。交换包只读，不训练。单独的 Kinet 0.8 Replay 入口限固定 0.8.0 合成双表及原版 SDK ZIP 摘要检查，不含 SDK，不支持原生研究档案。普通表跨批次复用时，在第 2 步选已确认的参照项目，核对单位、可用时间和采样跨度。只复用字段，重新确认划分与预算。原权重和结果不继承。
 
-Use a maintained local Python 3.12 with Tk and the Windows launcher where applicable. Use the outer Setup for a separate copy. Keep projects outside it and retain each kit for removal. To roll back, reopen the earlier copy. No PyTorch needed for this exercise.
+Use a maintained local Python 3.12 with Tk and the Windows launcher where applicable. Open MotriLoom from source or use Setup in a complete Kit. Keep projects outside it and retain each kit for removal. To roll back, reopen the earlier copy. No PyTorch needed for this exercise.
 
 Open Exchange → Examples. Copy the expected climate digest, choose Climate and open climate.mlpair. Expect 1/4 training proposals to pass. Save a review under a new name. Reopen the original package with its independent digest and verify the review. Sorting correctly yields 0/3. Check timing bounds and late evidence. See EXCHANGE.md inside Core.
 
@@ -76,8 +76,8 @@ PSF stopped 3.12 binary installers after 3.12.10. Later security releases are so
 
 ## 打开程序
 
-- **公开源码预览**。下载 [固定 v0.1.14 ZIP](https://github.com/Zeruik/motriloom/archive/refs/tags/v0.1.14.zip)，选择「全部解压」。打开 MotriLoom-Core 文件夹，双击 Setup.cmd，选安装父目录，然后在新副本里打开 MotriLoom.cmd。Windows 需要预先装好 64 位 Python 3.12、Tk、Python 启动器，训练还需要 pip。可请管理员从 [PSF 3.12 安全维护说明](https://www.python.org/downloads/release/python-31211/) 确认适用版本与安全更新，检查安装程序的发行方和数字签名。不要关闭系统保护。没有符合要求的环境时先暂停。
-- **Linux**。本版在 Debian 13 和 CPython 3.12.16 上检查了安装和命令行，图形界面待验。请管理员用系统认可的渠道提前准备好依赖。解压后在文件属性中允许执行 MotriLoom.sh，选择运行。文件管理器不提供运行选项时请管理员准备启动入口。图形会话、权限和字体会因发行版而异。
+- **本地候选** · Windows 需要预先装好 64 位 Python 3.12、Tk、Python 启动器，训练还需要 pip。可请管理员从 [PSF 3.12 安全维护说明](https://www.python.org/downloads/release/python-31211/) 确认适用版本与安全更新，检查安装程序的发行方和数字签名。不要关闭系统保护。没有符合要求的环境时先暂停。
+- **Linux**。需要已有的 Python 3.12，图形界面待验。请管理员用系统认可的渠道提前准备好依赖。解压后在文件属性中允许执行 MotriLoom.sh，选择运行。文件管理器不提供运行选项时请管理员准备启动入口。图形会话、权限和字体会因发行版而异。
 
 ## 双表练习 · Clock lesson
 

@@ -189,7 +189,9 @@ class Studio:
         self.cpu_row.pack(fill='x')
         button(self.cpu_row,'worksheet','练习总结 / Worksheet',self.lesson_sheet)
         self.buttons['worksheet'].pack_forget()
-        button(self.cpu_row,'cpu','选择离线依赖 / Add offline CPU wheels',self.cpu)
+        button(self.cpu_row,'readiness','训练前审核 / Audit',self.readiness)
+        self.buttons['readiness'].pack(side='left',fill='x',expand=True)
+        button(self.cpu_row,'cpu','离线依赖 / Wheels',self.cpu)
         self.buttons['cpu'].pack(side='left',fill='x',expand=True)
         button(p,'train','训练或恢复线性模型  /  Train or resume linear model',self.train,True)
         controls=ttk.Frame(p)
@@ -273,6 +275,7 @@ class Studio:
         for key,b in self.buttons.items():
             state=(training if key in ('pause','stop') else not active)
             if key=='restore' and not can_restore:state=False
+            if key=='readiness' and not (self.config and can_restore):state=False
             if key=='worksheet' and not (self.config and trays and can_restore):state=False
             if key=='reuse' and (not self.project or self.project.synthetic or self.project.meta.get('config')):state=False
             if key=='train' and (not self.config or self.holdout_used()):state=False
@@ -347,6 +350,7 @@ class Studio:
         self.audit.configure(text='')
         self.buttons['train'].configure(state='disabled',text='开始新训练 / Start new run')
         self.buttons['worksheet'].configure(state='disabled')
+        self.buttons['readiness'].configure(state='disabled')
         self.undo_mapping=None
         self.buttons['repair'].configure(text='修正映射 / Fix')
 
@@ -372,6 +376,8 @@ class Studio:
             area.configure(state='normal')
             area.delete('1.0','end')
             area.insert('end',summary(info)+'\n'+advice(info)+'\n\n'
+                '收到 .mlplan？选「接收计划」，再选配套的 project.motriloom。只核对，不切换当前项目。\n'
+                'Have a receipt? Choose Receive and its paired local project. No training.\n\n'
                 '1  先预览，不训练 / Preview without training\n'
                 '选「托盘练习」并指定本机保存位置。6 个虚构托盘，每个 24 条，间隔 100 ms。'
                 '检查时间单位 ms 和可用时间 available_ms。一个信号值缺失，用掩码标记，不补标签。\n'
@@ -400,11 +406,16 @@ class Studio:
                 self.status.set('144 条合成观测 · 核对 ms 与 available_ms，点「核对时间与分组」。 / Check ms and available_ms.')
                 self.buttons['inspect'].focus_set()
 
+        def incoming():
+            from .receive_ui import inbox
+            inbox(self.root)
+
         for i,(title,fn) in enumerate([('托盘练习 / New lesson',lambda:leave(practice)),
                                        ('继续项目 / Reopen',lambda:leave(self.reopen)),
-                                       ('重新检测 / Refresh',update),('返回 / Back',leave)]):
+                                       ('重新检测 / Refresh',update),('返回 / Back',leave),
+                                       ('接收计划 / Receive',lambda:leave(incoming))]):
             b=ttk.Button(actions,text=title,command=fn,style='TButton' if i else 'Accent.TButton')
-            b.grid(row=i//2,column=i%2,sticky='ew',padx=2,pady=2)
+            b.grid(row=i//2,column=i%2,columnspan=2 if i==4 else 1,sticky='ew',padx=2,pady=2)
             if not i:b.focus_set()
             b.bind('<Return>',lambda event,button=b:button.invoke())
         win.bind('<Escape>',lambda _:leave())
@@ -743,8 +754,8 @@ class Studio:
             self.status.set(text+' · 核对设置：每个托盘只进一个集合。 / Check settings. Keep each tray in one split.')
             self.buttons['checklist'].focus_set()
 
-    def selection(self):
-        self.check_lesson()
+    def selection(self,*,compare=False):
+        if not compare:self.check_lesson()
         m,aux=self.mapping()
         m['features']=[self.inputs.get(i) for i in self.inputs.curselection()]
         c={**self.base,'primary':m,'target':self.target.get(),'task':['classification','forecast'][self.task.current()],
@@ -755,6 +766,9 @@ class Studio:
             c['secondary']=aux
         for key,field in [('window',self.window),('stride',self.stride)]:
             value=field.get().strip()
+            if compare and not (1<=len(value)<=3 and value.isascii() and value.isdecimal()):
+                c[key]=None
+                continue
             check(1<=len(value)<=3 and value.isascii() and value.isdecimal() and 1<=int(value)<=256,
                   '窗口和步长请填 1–256 的整数。','Use whole numbers from 1 to 256 for window and stride.')
             c[key]=int(value)
@@ -806,7 +820,18 @@ class Studio:
         from .core_local import resume_preview
         project=self.project
         if resume:
+            from .plan_pass import changes
+            saved=project.meta['config']
+            diff=changes(saved,self.selection(compare=True))
             self.invalidate()
+            if diff:
+                resume_preview(project,saved)
+                if not messagebox.askyesno('撤销未保存的修改 / Undo edits',
+                        '\n'.join(diff)+'\n原计划仍在。撤销以上修改并复算？\nRestore saved settings and review?',
+                        parent=self.root,default='no'):
+                    self.status.set('保留修改，当前设置未确认。 / Edits kept. Review required.')
+                    return
+                self.show(project)
         c=self.selection()
         if resume:
             r=resume_preview(project,c)
@@ -904,6 +929,15 @@ class Studio:
                 r=resume_preview(self.project,c)
                 check(expected_replay==r.get('replay'),'处理结果已变。','Preprocessing changed.')
             else:
+                prior=self.project.meta.get('config')
+                if prior and not self.project.meta['latest'] and prior!=c:
+                    from .plan_pass import changes
+                    if not messagebox.askyesno('替换已存计划？ / Replace saved plan?',
+                            '\n'.join(changes(prior,c))+'\n旧交接单将失效。选否可在第 2 步复算原计划。\nReplace? Previous receipts will no longer match.',
+                            default='no',parent=self.root):
+                        self.invalidate()
+                        self.status.set('原计划已保留。 / Saved plan kept.')
+                        return
                 r=save_review(self.project,c,expected_replay)
         except Exception:
             self.invalidate()
@@ -1130,6 +1164,57 @@ class Studio:
     def components(self):
         self.status.set(NOTICE+'  '+self.extension.cget('text'))
 
+    def readiness(self):
+        from .readiness import review_snapshot
+        from .plan_pass import exchange
+        project=self.project
+        selection=self.selection()
+        text,expected=review_snapshot(project,selection,self.root)
+        win=tk.Toplevel(self.root)
+        win.title('训练前审核 / Before training')
+        win.transient(self.root)
+        win.geometry(f'{min(740,self.root.winfo_width())}x{min(580,self.root.winfo_height())}')
+        actions=ttk.Frame(win,padding=5)
+        actions.pack(side='bottom',fill='x')
+        notice=ttk.Label(win,text='交接单仅含摘要。另需原项目副本。 / Fingerprints only. Keep project separately.',
+                         wraplength=max(260,self.root.winfo_width()-40))
+        notice.pack(side='bottom',fill='x',padx=6)
+        def transfer(save):
+            try:
+                opts=dict(parent=win,filetypes=[('Plan','*.mlplan')])
+                path=(filedialog.asksaveasfilename(**opts,defaultextension='.mlplan') if save
+                      else filedialog.askopenfilename(**opts))
+                if not path:
+                    notice.configure(text='已取消 / Cancelled')
+                    return
+                check(self.project is project and self.config,'请重新审核。','Recheck the plan.')
+                if not save:
+                    receiver.start(Path(path))
+                    return
+                msg=exchange(project,self.selection(),Path(path),save=True,expected=expected)
+                notice.configure(text=msg)
+            except Problem as exc:
+                notice.configure(text=str(exc))
+            except (ValueError,OSError,TypeError,KeyError):
+                notice.configure(text='请核对项目和本地文件。 / Check project and local file.')
+        ttk.Button(actions,text='另存交接单 / Save',command=lambda:transfer(True)).pack(side='left')
+        ttk.Button(actions,text='核对交接单 / Verify',command=lambda:transfer(False)).pack(side='left')
+        ttk.Button(actions,text='关闭 / Close',command=win.destroy).pack(side='right')
+        bar=ttk.Scrollbar(win)
+        bar.pack(side='right',fill='y')
+        body=tk.Text(win,wrap='word',font=self.result.cget('font'),padx=10,pady=6,
+                     bg='white',fg=NAVY,yscrollcommand=bar.set,takefocus=True)
+        bar.configure(command=body.yview)
+        body.pack(fill='both',expand=True)
+        body.insert('1.0',text)
+        body.configure(state='disabled')
+        from .receive_ui import Receiver
+        receiver=Receiver(win,actions,body,notice,project,self.selection,expected)
+        body.bind('<Tab>',lambda e:(e.widget.tk_focusNext().focus_set(),'break')[1])
+        win.bind('<Escape>',lambda _:win.destroy())
+        win.grab_set()
+        body.focus_set()
+
     def cpu(self):
         info=inspect_host(self.root)
         if info['low'] is not False or not info['python312']:
@@ -1148,6 +1233,9 @@ class Studio:
             return
         check(self.config and self.project,'请先确认任务并预览划分。','Review the task first.')
         check_current(self.project)
+        from .readiness import environment
+        allowed,details=environment(info)
+        check(allowed,details,'Review CPU requirements.')
         if not self.run:
             from .core_local import reviewed_run
             self.run=reviewed_run(self.project,self.config)

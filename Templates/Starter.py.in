@@ -1,4 +1,4 @@
-"""Offline user install and receipt-bound removal for the reviewed Core 0.1.14 archive."""
+"""Offline user install and receipt-bound removal for the reviewed Core 0.1.15rc2 archive."""
 import argparse
 from hashlib import sha256
 import json
@@ -13,8 +13,8 @@ ROOT = Path(__file__).resolve().parent
 ARCHIVE = ROOT / 'Core.zip'
 MANIFEST = 'core-files.json'
 RECEIPT = '.motriloom-starter.json'
-PIN = '97beb703f7b878c99a6a8292e4ed335e29bfd6c233cb3e38370d667da486596f'
-NAME = 'MotriLoom Core 0.1.14'
+PIN = 'fb50aee3da1bcefcaf2358bb98fb82ff30e012cbbf92645399f291f6b5ed00e4'
+NAME = 'MotriLoom Core 0.1.15rc2'
 
 
 def require(ok, message='安装包损坏，请重新核对。 / Check the original kit.'):
@@ -27,9 +27,14 @@ def digest(data):
 
 
 def files():
-    require(ARCHIVE.is_file() and ARCHIVE.stat().st_size < 2000000)
-    with ZipFile(ARCHIVE) as z:
-        require(len(z.infolist()) == 57 and sum(f.file_size for f in z.infolist()) < 5000000)
+    require(ARCHIVE.exists(), '缺少 Core.zip。请完整解压 Kit.zip，或从源码 Core 直接打开 MotriLoom。 / Missing Core.zip. Extract the full Kit.zip or open MotriLoom in the source Core folder.')
+    mismatch = 'Core.zip 校验失败。请重新解压同版 Kit.zip，勿混用版本。 / Core.zip mismatch. Extract the matching Kit.zip again.'
+    require(not ARCHIVE.is_symlink() and ARCHIVE.is_file() and ARCHIVE.stat().st_size == 544034, mismatch)
+    from io import BytesIO
+    data = ARCHIVE.read_bytes()
+    require(digest(data) == 'b2fd68e1a5daf2b2f284be41216b360cd94e9a401ac118fcdfbadb1a051a880c', mismatch)
+    with ZipFile(BytesIO(data)) as z:
+        require(len(z.infolist()) == 64 and sum(f.file_size for f in z.infolist()) < 5000000)
         manifest = z.read(MANIFEST)
         require(digest(manifest) == PIN)
         known = json.loads(manifest)
@@ -140,7 +145,7 @@ def wizard(tk):
         root=tk.Tk()
     except tk.TclError as exc:
         raise ValueError('无法打开图形桌面。请在本地图形会话中启动。 / Tk needs a graphical desktop. See START.html. Use --check for an offline check.') from exc
-    root.title('融训 · MotriLoom Core 0.1.14')
+    root.title('融训 · MotriLoom Core 0.1.15rc2')
     root.resizable(True,True)
     def action(uninstall=False):
         folder=filedialog.askdirectory(parent=root,mustexist=True,title=(
@@ -158,15 +163,15 @@ def wizard(tk):
                 note=remove(dest)
             else:
                 dest=install(folder)
-                launcher='MotriLoom.cmd' if os.name=='nt' else 'MotriLoom.sh'
-                note=f'打开下列文件，选择「双表练习与模板」。\nOpen this file and choose Clock lesson.\n{dest/launcher}'
+                launcher='Receive.cmd' if os.name=='nt' else 'Receive.sh'
+                note=f'打开下列文件，选择「选择交接单和项目」。\nOpen this file and choose Choose pair.\n{dest/launcher}'
             messagebox.showinfo('MotriLoom',note,parent=root)
         except Exception as exc:
             messagebox.showerror('操作未完成 / Incomplete',str(exc),parent=root)
     pane=ttk.Frame(root,padding=22)
     pane.pack(fill='both',expand=True)
-    ttk.Label(pane,text='融训  ·  MotriLoom Core  0.1.14',font=('TkDefaultFont',16)).pack(anchor='w')
-    ttk.Label(pane,text='Python 3.12 + Tk 已就绪。双表练习无需训练扩展。\n'
+    ttk.Label(pane,text='融训  ·  MotriLoom Core  0.1.15rc2',font=('TkDefaultFont',16)).pack(anchor='w')
+    ttk.Label(pane,text='Python 3.12 + Tk 已就绪。离线核对无需训练扩展。\n'
               'Ready for lessons. CPU training is optional.\n'
               '保留此工具以便卸载。项目请另存。\nKeep this kit for removal. Store projects separately.').pack(anchor='w',pady=14)
     ttk.Button(pane,text='安装到新目录 / Install a separate copy',command=action).pack(fill='x',ipady=6)

@@ -7,7 +7,7 @@ set PYLAUNCHER_ALWAYS_INSTALL=
 if errorlevel 1 goto missing
 py.exe -3.12 -I -S -B -c "import tkinter" >nul 2>&1
 if errorlevel 1 goto missing
-py.exe -3.12 -I -S -B "%~dp0core.py" setup
+py.exe -3.12 -I -S -B "%~dp0core.py" inbox
 if errorlevel 1 goto error
 exit /b 0
 :missing

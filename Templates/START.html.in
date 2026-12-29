@@ -1,0 +1,6 @@
+<!doctype html><html lang="zh"><meta charset="UTF-8">
+<title>MotriLoom 0.1.15rc2 · Kit</title><h1>融训 0.1.15rc2 · 离线安装 / Offline Kit</h1>
+<p>完整解压 Kit.zip。确认 Setup 和 Core.zip 在同一目录，不要拆开 Core.zip。需要已有的 Python 3.12 与 Tk，Windows 另需 Python 启动器。</p>
+<p>Windows 打开 Setup.cmd，Linux 图形桌面运行 sh Setup.sh。选新目录，保留旧版。安装后打开 MotriLoom 做托盘练习，或打开 Receive 核对交接单。<a href="RECEIVE-START.md">练习指南 / Lesson</a></p>
+<p>缺少 Core.zip 时可重新完整解压，或用源码 Core 直接启动。校验失败请核对版本。项目保存在程序外，关闭后用原版 Setup 移除对应副本。</p>
+<p lang="en">Extract all of Kit.zip. Keep Core.zip beside Setup. Use Python 3.12 with Tk and the Windows launcher where applicable. Run Setup.cmd or sh Setup.sh on a desktop. Install separately. Open MotriLoom for the tray lesson or Receive for an existing project. If Core.zip is missing, extract again or run from source. On mismatch check the version. Keep projects outside the app and retain this kit for removal. No training runtime included.</p></html>
