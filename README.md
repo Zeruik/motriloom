@@ -1,6 +1,22 @@
 ![MotriLoom](motriloom.svg)
 
-[下载 Starter / Get Starter](https://github.com/Zeruik/motriloom/releases/download/v0.1.11/MotriLoom-Starter-0.1.11.zip) · 解压打开 START.html。卸载请用同版外层 Setup。 / Extract and open START.html. Keep this kit to remove its own copies.
+[下载 Starter / Get Starter](https://github.com/Zeruik/motriloom/releases/download/v0.1.12/MotriLoom-Starter-0.1.12.zip) · 解压打开 START.html。卸载请用同版外层 Setup。 / Extract and open START.html. Keep this kit to remove its own copies.
+
+## 先核对，再复算 / Review and verify
+
+运行需已有受维护的 Python 3.12、Tk 和 Windows 上的 Python 启动器。以下练习无需 PyTorch。选择外层 Setup 安装到新目录。项目留在程序外。回退请重开旧副本，用各自版本的外层 Setup 移除对应安装。
+
+第一步选「交换包」→「生成练习」。选择空文件夹，复制温湿度摘要到上方，点温湿度并打开 climate.mlpair。train 有 1/4 对通过。点「另存决策清单」保存到新文件。重开交换包，用原摘要选回原包，再点「复算清单」。分拣 sorting.mlpair 应为 0/3，先查证据迟到和采集区间差。请看安装目录的 EXCHANGE.md。
+
+留出只列总数。交换包只读，不训练。Kinet 入口限固定 0.8.0 合成双表及原版 SDK ZIP 摘要检查，不含 SDK，不支持原生研究档案。普通表跨批次复用时，在第 2 步选已确认的参照项目，核对单位、可用时间和采样跨度。只复用字段，重新确认划分与预算。原权重和结果不继承。
+
+Use a maintained local Python 3.12 with Tk and the Windows launcher where applicable. Use the outer Setup for a separate copy. Keep projects outside it and retain each kit for removal. To roll back, reopen the earlier copy. No PyTorch needed for this exercise.
+
+Open Exchange → Examples. Copy the expected climate digest, choose Climate and open climate.mlpair. Expect 1/4 training proposals to pass. Save a review under a new name. Reopen the original package with its independent digest and verify the review. Sorting correctly yields 0/3. Check timing bounds and late evidence. See EXCHANGE.md inside Core.
+
+Only holdout totals are shown. No training from exchange files. Kinet Replay is limited to fixed 0.8.0 synthetic examples and SDK ZIP inspection. No native research archive import. For ordinary batches choose Reuse fields in step 2, review timing and units, then confirm the new split and budget. No weights or results transfer.
+
+未验 Linux 图形界面、Windows 人工双击与完整桌面训练。 / Linux GUI, manual Windows double-click and full Windows desktop training remain unverified.
 
 ## 从确认到回读 · Replay
 
@@ -38,7 +54,7 @@ Python 3.12.10 是 PSF 最后提供二进制安装器的 3.12 版本。之后的
 
 PSF stopped 3.12 binary installers after 3.12.10. Later security releases are source-only. Ask a maintainer to validate a supported local 3.12 environment with Tk and the Windows launcher where applicable. No runtime is bundled. Training wheels are optional.
 
-# MotriLoom Core · 融训 0.1.11
+# MotriLoom Core · 融训 0.1.12
 
 **MIT 源码预览 · MIT source preview**
 
@@ -48,7 +64,7 @@ Review units, labels and usable windows before training. Save a checklist and co
 
 ## 第一课 · Start here
 
-[固定版本 ZIP](https://github.com/Zeruik/motriloom/archive/refs/tags/v0.1.11.zip) · [tar.gz](https://github.com/Zeruik/motriloom/archive/refs/tags/v0.1.11.tar.gz) · [中文教师指南](MotriLoom-Core/FIRST-LESSON.md) · [Bilingual guide](MotriLoom-Core/README.md)
+[固定版本 ZIP](https://github.com/Zeruik/motriloom/archive/refs/tags/v0.1.12.zip) · [tar.gz](https://github.com/Zeruik/motriloom/archive/refs/tags/v0.1.12.tar.gz) · [中文教师指南](MotriLoom-Core/FIRST-LESSON.md) · [Bilingual guide](MotriLoom-Core/README.md)
 
 1. 完整解压，打开 MotriLoom-Core 里的 First-Lesson.html。离线阅读无需 Python。运行应用需要本机已有 CPython 3.12 和 Tk。Windows 还需 Python 启动器。
    Extract the entire archive. Open First-Lesson.html in a browser for offline instructions. The application requires local CPython 3.12 and Tk, plus the Python launcher on Windows.

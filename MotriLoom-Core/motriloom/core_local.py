@@ -272,6 +272,90 @@ def replay_saved(project):
     return dict(matched=True,sha256=expected,slots=report['replay']['slots'],present=report['replay']['present'])
 
 
+def mapping_proposal(project,source):
+    """Use a verified project as a local field template. Neither project is written."""
+    from .tables import clock_unit
+    check_current(project)
+    check(not project.meta['latest'] and not project.meta.get('config') and not project.synthetic,
+          '请先导入新表，已保存的项目不能替换映射。','Import fresh tables. Saved projects cannot be replaced.')
+    for p in (project,source):
+        check(len(p.names) in (1,2) and all(Path(n).suffix.lower() in BASIC for n in p.names)
+              and sum(f['bytes'] for f in p.meta['files'])<=12*1024**2 and not p.meta['options'],
+              '仅支持默认读取的单表或双表，合计不超过 12 MiB。','Use one or two default-format tables up to 12 MiB.')
+    check(len(source.names)==len(project.names),'新旧表数不同。','Table count differs.')
+    check(not {f['sha256'] for f in source.meta['files']}.intersection(f['sha256'] for f in project.meta['files']),
+          '原件重复。请勿用旧数据另建测试集。','Repeated file. Do not reuse a holdout.')
+    replay_saved(source)
+    old=current_config(source)
+    check(old['confirmed'] and old['group']=='person' and old['primary']['person'] and
+          bool(old['secondary'])==(len(project.names)==2),
+          '模板须有可核对的对象列和对应表数。','A confirmed subject mapping and matching table count are required.')
+    c=project.defaults()
+    streams=[]
+    before_ids=set()
+    after_ids=set()
+    for role,name in zip(('primary','secondary'),project.names):
+        prior=old[role]
+        previous=source.table(prior['file'])
+        current=project.table(name)
+        title='主表 / Primary' if role=='primary' else '视觉表 / Visual'
+        check(set(previous.fields)==set(current.fields),
+              title+' 表头不同。请检查表顺序、列名和单位，或手动映射。',
+              'Headers differ. Check table order, names and units or map manually.')
+        mapping=project.mapping(name,role=='secondary')
+        for key in ('person','session','experiment','time','time_unit','visible'):
+            mapping[key]=prior.get(key,'')
+        check(mapping['person'] and clock_unit(mapping['time'])==mapping['time_unit'] and
+              (not mapping['visible'] or clock_unit(mapping['visible'])==mapping['time_unit']),
+              title+' 请逐表手动核对对象与时间单位。','Verify subject and explicit clock units manually.')
+        if role=='secondary':
+            check(not prior.get('media_file') and not prior.get('frame_index'),
+                  '外部媒体不支持复用。','External media cannot be reused.')
+            mapping.update(offset_ms=prior['offset_ms'],max_age_ms=prior['max_age_ms'])
+        features=[f for f in current.fields if f in prior['features']]
+        check(len(features)==len(prior['features']),'输入列不完整。','Missing feature columns.')
+        check(all(prior['units'].get(f,'')==mapping['units'].get(f,'') for f in features),
+              '手工单位需重新核对。','Review custom units manually.')
+        mapping['features']=features
+        c[role]=mapping
+        for ids,tab in ((before_ids,previous),(after_ids,current)):
+            ids.update(str(row[mapping['person']]).strip().casefold() for row in tab.rows)
+        streams.append((role,mapping))
+    check(not before_ids.intersection(after_ids),
+          '新旧项目有相同对象代号，请核对独立性，不要改名绕过。',
+          'Subject IDs overlap. Check independence. Do not relabel groups.')
+    if c['secondary']:
+        check(set(source.table(old['primary']['file']).fields)!=set(source.table(old['secondary']['file']).fields),
+              '两表表头一样，无法判别角色，请手动映射。','Identical table headers. Assign roles manually.')
+    c.update(group='person',task=old['task'],target=old['target'],window=old['window'],stride=old['stride'])
+    check(all(c[k]==old[k] for k in ('horizon','sample_ms','max_gap_ms','scale','missing')),
+          '旧项目有自定义预处理，请手动核对。','Review custom preprocessing manually.')
+    clocks=review_clocks(project,c['primary'],c['secondary'])
+    from .checklist import display
+    lines=['仅建议映射，请重新确认语义和共同时间基准。 / Check meaning and shared clocks.',
+           '对象代号无交集，仍需确认独立性。训练预算已重置。 / Verify independence. Budget reset.',
+           f"{c['task']} · {display(c['target'])} · 窗口/步长 Window/stride {c['window']}/{c['stride']}"]
+    prior_clocks=review_clocks(source,old['primary'],old['secondary'])
+    for role,m in streams:
+        hz=clocks[role]['hz']
+        old_hz=prior_clocks[role]['hz']
+        visible=display(m['visible']) if m['visible'] else '仅离线 / Offline only'
+        lines.append(f"{role} · {display(m['person'])} · {display(m['time'])} [{m['time_unit']}]")
+        lines.append(f"原始估算 Old → new · {old_hz or '未知 Unknown'} → {hz or '未知 Unknown'} Hz")
+        if not hz or not old_hz or hz!=old_hz:
+            lines.append('请重查窗口与帧龄，不自动换算。 / Recheck window and frame age. No conversion.')
+        if role=='primary' and hz and old_hz:
+            span=1000*(c['window']-1)
+            lines.append(f'按均匀采样估算首尾跨度 / Nominal span ≈ {span/old_hz:.5g} → {span/hz:.5g} ms')
+        labels=[display(f)+' ['+(display(m['units'].get(f)) if m['units'].get(f) else '未知 Unknown')+']'
+                for f in m['features']]
+        lines.append('可用 Ready '+visible+' · 输入 Inputs '+', '.join(labels))
+        if role=='secondary':
+            lines.append(f"偏移 Offset {m['offset_ms']} ms · 最大帧龄 Max age {m['max_age_ms']} ms")
+    lines.append('请在第 3 步核对标签、缺失与分组。 / Review labels, missing inputs and splits in step 3.')
+    return c,'\n'.join(lines)+'\n'
+
+
 def reviewed_run(project,c):
     """Freeze the saved preview, not current widget values or a prior run."""
     check_current(project)
@@ -330,9 +414,9 @@ def restore_draft(project):
                   '草稿的来源或对齐参数已变。','Draft source or alignment settings changed.')
         _, report = inspect_project(project,c)
         expected = draft_record(project,c,report)
-        if 'replay_sha256' not in d:
+        if 'replay_sha256' not in d and d.get('app') in ('0.1.7','0.1.8','0.1.9','0.1.10'):
             expected.pop('replay_sha256')
-        if d.get('app') in ('0.1.7','0.1.8','0.1.9','0.1.10'):
+        if d.get('app') in ('0.1.7','0.1.8','0.1.9','0.1.10','0.1.11'):
             # Earlier source previews used this same structural draft schema.
             expected['app'] = d['app']
         check(identity(d)==identity(expected),

@@ -1,4 +1,4 @@
-"""Offline user install and receipt-bound removal for the reviewed Core 0.1.11 archive."""
+"""Offline user install and receipt-bound removal for the reviewed Core 0.1.12 archive."""
 import argparse
 from hashlib import sha256
 import json
@@ -13,8 +13,8 @@ ROOT = Path(__file__).resolve().parent
 ARCHIVE = ROOT / 'Core.zip'
 MANIFEST = 'core-files.json'
 RECEIPT = '.motriloom-starter.json'
-PIN = 'e8b14c7a5a54f905d27276e76f0c62b8e9953cb4bec708ccf8052d2327275d72'
-NAME = 'MotriLoom Core 0.1.11'
+PIN = '23283f7584e550dd60e612db72900b8f214cd8b871fd4c8bd0674b505d4dd29d'
+NAME = 'MotriLoom Core 0.1.12'
 
 
 def require(ok, message='安装包损坏，请重新核对。 / Check the original kit.'):
@@ -29,7 +29,7 @@ def digest(data):
 def files():
     require(ARCHIVE.is_file() and ARCHIVE.stat().st_size < 2000000)
     with ZipFile(ARCHIVE) as z:
-        require(len(z.infolist()) == 44 and sum(f.file_size for f in z.infolist()) < 5000000)
+        require(len(z.infolist()) == 48 and sum(f.file_size for f in z.infolist()) < 5000000)
         manifest = z.read(MANIFEST)
         require(digest(manifest) == PIN)
         known = json.loads(manifest)
@@ -140,7 +140,7 @@ def wizard(tk):
         root=tk.Tk()
     except tk.TclError as exc:
         raise ValueError('无法打开图形桌面。请在本地图形会话中启动。 / Tk needs a working graphical session.') from exc
-    root.title('融训 · MotriLoom Core 0.1.11')
+    root.title('融训 · MotriLoom Core 0.1.12')
     root.resizable(True,True)
     def action(uninstall=False):
         folder=filedialog.askdirectory(parent=root,mustexist=True,title=(
@@ -165,7 +165,7 @@ def wizard(tk):
             messagebox.showerror('操作未完成 / Incomplete',str(exc),parent=root)
     pane=ttk.Frame(root,padding=22)
     pane.pack(fill='both',expand=True)
-    ttk.Label(pane,text='融训  ·  MotriLoom Core  0.1.11',font=('TkDefaultFont',16)).pack(anchor='w')
+    ttk.Label(pane,text='融训  ·  MotriLoom Core  0.1.12',font=('TkDefaultFont',16)).pack(anchor='w')
     ttk.Label(pane,text='Python 3.12 + Tk 已就绪。双表练习无需训练扩展。\n'
               'Ready for lessons. CPU training is optional.\n'
               '保留此工具以便卸载。项目请另存。\nKeep this kit for removal. Store projects separately.').pack(anchor='w',pady=14)

@@ -6,7 +6,7 @@
     "component": {
       "type": "application",
       "name": "MotriLoom Core",
-      "version": "0.1.11",
+      "version": "0.1.12",
       "licenses": [
         {
           "license": {
@@ -16,5 +16,18 @@
       ]
     }
   },
-  "components": []
+  "components": [
+    {
+      "type": "data",
+      "name": "Kinet synthetic handoff receipt constants",
+      "version": "bad1c3c164d6a89bf661922357091389c1ca4be2",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    }
+  ]
 }

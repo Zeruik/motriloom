@@ -1,4 +1,4 @@
-"""Build an offline companion for the fixed, audited v0.1.11 source tree."""
+"""Build an offline companion for the fixed, audited v0.1.12 source tree."""
 from pathlib import Path
 import hashlib
 import io
@@ -23,8 +23,8 @@ def pack(entries):
 
 def build(root):
     sums=(root/'SHA256SUMS').read_bytes()
-    if sha(sums)!='d0facda47a8866d4b30e0a78e72c4c4a9eea8605d10afc3629db4a9a6f910967':
-        raise ValueError('Expected public v0.1.11')
+    if sha(sums)!='ccb825fc2107b4312be28bfb1a722160127f7689a1f17a71d1be6d6a7c7a5c8b':
+        raise ValueError('Expected public v0.1.12')
     core={}
     for line in sums.decode().splitlines():
         h,n=line.split('  ',1)
@@ -33,11 +33,11 @@ def build(root):
             raise ValueError(n)
         if n.startswith('MotriLoom-Core/'):
             core[n.split('/',1)[1]]=b
-    if len(core)!=44:
+    if len(core)!=48:
         raise ValueError('Incomplete Core')
     sbom=json.loads(core['SBOM.json'])
     sbom['metadata']['component']['name']='MotriLoom Starter for Core'
-    sbom['components']=[json.loads(core['SBOM.json'])['metadata']['component']]
+    sbom['components']=[json.loads(core['SBOM.json'])['metadata']['component'],*sbom['components']]
     items={'Core.zip':pack(core),'Starter.py':Path(__file__).with_name('starter_manager.py').read_bytes().replace(b'\r\n',b'\n'),
            'START.html':Path(__file__).with_name('starter.html').read_bytes().replace(b'\r\n',b'\n'),
            'NOTICE.md':core['NOTICE.md'],'LICENSE':core['LICENSE'],

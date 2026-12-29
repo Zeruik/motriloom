@@ -13,10 +13,36 @@ for key in ('OMP_NUM_THREADS','MKL_NUM_THREADS','OPENBLAS_NUM_THREADS','NUMEXPR_
 def main():
     from motriloom.core_local import install,setup_cpu,site,inspect_project,restore_draft
     args=sys.argv[1:]
-    if args and args[0] in ('execution','replay','plan','inspect','inspect-draft','checklist','checklist-draft'):
+    if args and args[0] in ('exchange-save','exchange-check','exchange','handoff','template','execution','replay','plan','inspect','inspect-draft','checklist','checklist-draft'):
         from motriloom.common import Problem
         from motriloom.project import Project
         try:
+            if args[0] in ('exchange-save','exchange-check'):
+                from motriloom.exchange import review_file
+                if len(args)!=5:
+                    raise Problem('请提供类型、原件、独立摘要和清单。','PROFILE FILE SHA256 REVIEW')
+                print(review_file(Path(args[2]),args[1],args[3],Path(args[4]),create=args[0]=='exchange-save'))
+                return 0
+            if args[0]=='exchange':
+                from motriloom.exchange import report
+                if len(args)!=4:
+                    raise Problem('请提供类型、交换包与独立摘要。','exchange PROFILE FILE SHA256')
+                print(report(Path(args[2]),args[1],args[3]))
+                return 0
+            if args[0]=='handoff':
+                from motriloom.handoff import review, render, sdk_text
+                if len(args)!=2:
+                    raise Problem('请选择 Kinet 双表之一、核验记录或 SDK ZIP。','Choose one CSV, review or SDK ZIP.')
+                path=Path(args[1])
+                print(sdk_text(path) if path.suffix.lower()=='.zip' else render(review(path)))
+                return 0
+            if args[0]=='template':
+                if len(args)!=3:
+                    raise Problem('请选择新项目和已确认的参照项目。','Supply the new and reviewed project paths.')
+                from motriloom.core_local import mapping_proposal
+                _,text=mapping_proposal(Project(Path(args[1])),Project(Path(args[2])))
+                print(text,end='')
+                return 0
             if len(args)!=2:
                 raise Problem('请选择一个项目目录。','Choose one project directory.')
             inspect=restore_draft if args[0].endswith('-draft') else inspect_project

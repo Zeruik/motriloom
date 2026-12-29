@@ -98,7 +98,13 @@ class Studio:
         button(saved,'draft','打开预览草稿 / Open draft',lambda:self.reopen(draft=True))
         for key in ('open','draft'):
             self.buttons[key].pack(side='left',fill='x',expand=True)
-        button(p,'optional','视频、Qt 和 CPU 组件说明  /  Optional components',self.components)
+        extra=ttk.Frame(p)
+        extra.pack(fill='x')
+        button(extra,'handoff','Kinet 交付核验 / Replay',self.handoff)
+        button(extra,'optional','可选组件 / Components',self.components)
+        button(extra,'exchange','交换包 / Exchange',self.exchange)
+        for key in ('handoff','exchange','optional'):
+            self.buttons[key].pack(side='left',fill='x',expand=True)
         p=pages[1]
         grid=ttk.Frame(p)
         grid.pack(fill='x')
@@ -123,7 +129,12 @@ class Studio:
             self.aux_fields[key]=w
         self.preview=tk.Canvas(p,bg='white',highlightthickness=0,height=84)
         self.preview.pack(fill='x',pady=5)
-        button(p,'inspect','核对时间与分组  /  Check clock and groups',self.inspect,True)
+        self.clock_actions=ttk.Frame(p)
+        self.clock_actions.pack(fill='x')
+        button(self.clock_actions,'reuse','复用映射 / Reuse fields',self.reuse)
+        button(self.clock_actions,'inspect','核对时间与分组 / Check clocks',self.inspect,True)
+        for key in ('reuse','inspect'):
+            self.buttons[key].pack(side='left',fill='x',expand=True)
         p=pages[2]
         row=ttk.Frame(p)
         row.pack(fill='x')
@@ -226,6 +237,7 @@ class Studio:
         training=active and self.op=='train'
         for key,b in self.buttons.items():
             state=(training if key in ('pause','stop') else not active)
+            if key=='reuse' and (not self.project or self.project.synthetic or self.project.meta.get('config')):state=False
             if key=='train' and (not self.config or self.holdout_used()):state=False
             b.configure(state='normal' if state else 'disabled')
         self.buttons['train'].configure(text='测试集已使用 / Holdout used' if self.holdout_used() else
@@ -352,13 +364,28 @@ class Studio:
         f=filedialog.askopenfilename(filetypes=[('MotriLoom','*.motriloom')])
         if f:self.show(Project(f),draft=draft)
 
-    def show(self,p,primary_name=None,*,draft=False):
+    def reuse(self):
+        from .core_local import mapping_proposal
+        p=self.project
+        check(p and not p.meta.get('config') and not p.synthetic,
+              '请先导入新表。','Import fresh tables.')
+        f=filedialog.askopenfilename(title='选择已确认的旧项目 / Choose a reviewed project',
+                                     filetypes=[('MotriLoom','*.motriloom')])
+        if not f:return
+        proposal,text=mapping_proposal(p,Project(f))
+        if not messagebox.askyesno('应用建议？ / Apply suggestions?',text,default='no',parent=self.root):
+            return
+        check_current(p)
+        self.show(p,proposal=proposal)
+        self.status.set('已填入建议，尚未保存。请重新核对。 / Suggestions only. Review again before saving.')
+
+    def show(self,p,primary_name=None,*,draft=False,proposal=None):
         check(not p.media and all(not n.lower().endswith('.xlsx') for n in p.tables),NOTICE,'Core accepts table-only projects.')
         if draft:
             c, report=restore_draft(p)
         else:
-            c=current_config(p)
-        if not p.meta.get('config') and not p.synthetic and len(p.tables)==2:
+            c=proposal or current_config(p)
+        if not proposal and not p.meta.get('config') and not p.synthetic and len(p.tables)==2:
             first=primary_name or p.tables[0]
             second=next(n for n in p.tables if n!=first)
             c.update(primary=p.mapping(first),secondary=p.mapping(second,True),target='')
@@ -369,6 +396,7 @@ class Studio:
         tab=p.table(m['file'])
         self.invalidate()
         self.project=p
+        self.refresh()
         self.audit.configure(text='')
         self.base=c
         self.banner.configure(text=('合成教学 / SYNTHETIC' if p.synthetic else '来源未核实 / Unverified')+'    ·    '+p.path.name)
@@ -388,13 +416,13 @@ class Studio:
                 w.set(role.get(key,suggest(names,'visible') if key=='visible' and fresh else ''))
         if aux:
             self.aux_box.configure(text='视觉 / Visual · '+aux['file'])
-            self.aux_box.pack(fill='x',before=self.buttons['inspect'])
+            self.aux_box.pack(fill='x',before=self.clock_actions)
             self.aux_inputs.delete(0,'end')
             for f in p.table(aux['file']).fields:
                 self.aux_inputs.insert('end','视觉 / Visual · '+f)
                 if f in aux['features']:self.aux_inputs.selection_set('end')
             self.aux_inputs.pack(fill='x',before=self.accept)
-        else:self.preview.pack(fill='x',before=self.buttons['inspect'])
+        else:self.preview.pack(fill='x',before=self.clock_actions)
         self.trial=(c['epochs'],c['budget_seconds'])
         self.window.set(str(c['window']))
         self.stride.set(str(c['stride']))
@@ -699,6 +727,166 @@ class Studio:
         if self.holdout_used():
             self.status.set('已保存替代草稿，原报告未改。测试集已使用，请用新的独立组另建项目。 / Draft saved. Holdout used. Start a new project with fresh groups.')
         self.tabs.select(3)
+
+    def exchange(self):
+        from .exchange import report,review_file
+        win=tk.Toplevel(self.root)
+        win.title('融训 · 合成交换包 v1 / Synthetic exchange')
+        win.geometry(f'{min(840,win.winfo_screenwidth()-48)}x{min(580,win.winfo_screenheight()-90)}')
+        ttk.Label(win,text='1  粘贴从可信来源另行取得的 SHA-256 / Paste an independent trusted SHA-256').pack(anchor='w')
+        pin=ttk.Entry(win)
+        pin.pack(fill='x',padx=8,pady=4)
+        ttk.Label(win,text='2  按实际类型选包 / Choose the declared profile (.mlpair)').pack(anchor='w')
+        bar=ttk.Frame(win)
+        bar.pack(fill='x')
+        scroll=ttk.Scrollbar(win)
+        scroll.pack(side='right',fill='y')
+        body=tk.Text(win,wrap='char',padx=10,pady=8,state='disabled',yscrollcommand=scroll.set)
+        scroll.configure(command=body.yview)
+        body.pack(fill='both',expand=True)
+
+        def show(text):
+            body.configure(state='normal')
+            body.delete('1.0','end')
+            body.insert('1.0',text)
+            body.configure(state='disabled')
+
+        selected=None
+
+        def reset_selection():
+            nonlocal selected
+            selected=None
+            for button in actions:
+                button.configure(state='disabled')
+            show('')
+
+        def choose(profile):
+            nonlocal selected
+            reset_selection()
+            path=filedialog.askopenfilename(parent=win,title='选择合成交换包 / Select synthetic package',
+                                            filetypes=[('MotriLoom v1','*.mlpair')])
+            if path:
+                try:
+                    source=(Path(path),profile,pin.get().strip())
+                    show(report(*source))
+                    selected=source
+                    for button in actions:
+                        button.configure(state='normal')
+                except Problem as exc:
+                    show(str(exc))
+                except OSError:
+                    show('无法读取，请核对本地文件权限。 / Check local file permissions.')
+
+        value=win.exchange_pin=tk.StringVar(win)
+        pin.configure(textvariable=value)
+        value.trace_add('write',lambda *_:reset_selection() if selected else None)
+        for key,label in [('climate','温湿度 / Climate'),('sorting','质量与宽度 / Sorting')]:
+            ttk.Button(bar,text=label,command=lambda k=key:choose(k)).pack(side='left',expand=True,fill='x')
+
+        def examples():
+            from .exchange_examples import generate,PINS
+            parent=pick_folder('新建练习目录 / New synthetic exercise folder')
+            if parent:
+                reset_selection()
+                folder=parent/new_id('Synthetic')
+                try:
+                    generate(folder)
+                    show(f'练习包 / Examples · {folder}\\n'
+                         '复制对应行的摘要到上方，选择同名文件。仅用于内置练习。\\n'
+                         'Copy the matching digest above and choose the file. Built-in examples only.\\n'+
+                         '\\n'.join(k+'.mlpair  '+v for k,v in PINS.items()))
+                except (OSError,ValueError):
+                    show('练习包创建失败，请检查路径和版本。 / Check folder and version.')
+
+        ttk.Button(bar,text='生成练习 / Examples',command=examples).pack(side='left',expand=True,fill='x')
+
+        def audit(create):
+            source=selected
+            if not source:
+                return
+            opts=dict(parent=win,filetypes=[('Review','*.mlreview')])
+            if create:
+                dest=filedialog.asksaveasfilename(**opts,defaultextension='.mlreview',
+                                                 title='另存清单，使用新文件名 / Save to new file')
+            else:
+                dest=filedialog.askopenfilename(**opts,title='选择清单与当前原件复算 / Verify against current source')
+            if not dest or source!=selected:
+                return
+            try:
+                result=review_file(*source,Path(dest),create=create)
+                show(result+'\n'+report(*source))
+            except (Problem,OSError) as exc:
+                reset_selection()
+                show(str(exc) if isinstance(exc,Problem) else '无法读写，请检查路径与权限。 / Check file access.')
+
+        tools=ttk.Frame(win)
+        tools.pack(before=scroll,fill='x')
+        actions=[]
+        for label,save in [('另存决策清单 / Save review',True),('复算清单 / Verify review',False)]:
+            button=ttk.Button(tools,text=label,state='disabled',command=lambda create=save:audit(create))
+            button.pack(side='left',expand=True,fill='x')
+            actions.append(button)
+
+    def handoff(self):
+        from .handoff import review, render, sdk_text, snapshot, AGES, FIELDS
+        selected=filedialog.askopenfilename(title='Kinet 0.8.0 · 选择双表之一、核验记录或 SDK ZIP / CSV, review or SDK',
+                                            filetypes=[('Kinet', '*.csv *.kinet-preview *.zip')])
+        if not selected:
+            return
+        path=Path(selected)
+        sdk=path.suffix.lower()=='.zip'
+        result=None if sdk else review(path)
+        initial=sdk_text(path) if sdk else render(result)
+        win=tk.Toplevel(self.root)
+        win.title('Kinet 0.8.0 · 只读核验 / Read-only review')
+        win.geometry(f'{min(920,win.winfo_screenwidth()-50)}x{min(660,win.winfo_screenheight()-90)}')
+        bar=ttk.Frame(win)
+        bar.pack(fill='x')
+        status=tk.StringVar(win,value='不会改动当前项目 / Current project unchanged')
+        ttk.Label(win,textvariable=status,wraplength=510).pack(side='bottom',fill='x')
+        scroll=ttk.Scrollbar(win)
+        scroll.pack(side='right',fill='y')
+        body=tk.Text(win,wrap='char',padx=12,pady=10,yscrollcommand=scroll.set,fg=NAVY)
+        scroll.configure(command=body.yview)
+        body.pack(fill='both',expand=True)
+
+        def show(text):
+            body.configure(state='normal')
+            body.delete('1.0','end')
+            body.insert('1.0',text)
+            body.configure(state='disabled')
+
+        show(initial)
+        if sdk:
+            return
+        ttk.Label(bar,text='最大年龄 / ms').pack(side='left')
+        age=ttk.Combobox(bar,values=AGES,width=5,state='readonly')
+        field=ttk.Combobox(bar,values=FIELDS,width=15,state='readonly')
+        for widget,value in ((age,result[1]),(field,result[2])):
+            widget.set(value)
+            widget.pack(side='left',padx=4)
+
+        def refresh(event=None):
+            try:
+                show(render(review(path,int(age.get()),field.get())))
+                status.set('已复算，另存可保留当前选择 / Recomputed. Save to keep these settings.')
+            except (ValueError,OSError) as exc:
+                show('')
+                status.set(str(exc))
+
+        def keep():
+            parent=pick_folder('新建独立核验副本 / New review copy')
+            if parent:
+                try:
+                    dest=snapshot(path,parent,int(age.get()),field.get())
+                    status.set('用 Kinet 核验重开 / Reopen via Kinet: '+str(dest))
+                except (ValueError,OSError) as exc:
+                    show('')
+                    status.set(str(exc))
+
+        for widget in (age,field):
+            widget.bind('<<ComboboxSelected>>',refresh)
+        ttk.Button(bar,text='另存核验副本 / Save copy',command=keep).pack(side='left')
 
     def components(self):
         self.status.set(NOTICE+'  '+self.extension.cget('text'))
