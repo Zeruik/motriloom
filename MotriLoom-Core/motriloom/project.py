@@ -7,7 +7,7 @@ import shutil
 import tempfile
 from . import __version__
 from .common import Problem, check, save, read_json, local_file, hash_file, identity, new_id
-from .tables import TABLES, read_table, suggest, unit_of
+from .tables import TABLES, read_table, suggest, unit_of, clock_unit
 from .media import MEDIA, RGB
 from .demo import generate, SENSORS, VISION, ORIGIN
 
@@ -156,7 +156,7 @@ class Project:
     def mapping(self, name, secondary=False):
         source = self.table(name)
         roles = {key:suggest(source.fields,key) for key in ("time","person","session","experiment")}
-        roles["time_unit"] = unit_of(roles["time"])
+        roles["time_unit"] = clock_unit(roles["time"])
         roles.update(file=name, features=[], units={})
         if self.synthetic:
             roles["features"] = [f for f in (VISION if secondary else SENSORS) if f in source.fields]
@@ -178,13 +178,15 @@ class Project:
                     epochs=32, patience=8, batch=64, seed=42, learning_rate=.025, hidden=24,
                     search=False, repeats=1, budget_seconds=120)
 
-    def new_run(self, config):
+    def new_run(self, config, *, reviewed=None):
         check(config["dataset"]==self.dataset_id, "数据已变更，请重新检查。", "Data changed. Review again.")
         project = Project(self.path)
         self.meta["holdouts"] = project.meta["holdouts"]
         run = local_file(self.runs, new_id())
         run.mkdir()
         save(run/"config.json",config)
+        if reviewed is not None:
+            save(run/"reviewed.json",reviewed)
         self.meta.update(config=config, latest=run.name)
         self.save()
         return run

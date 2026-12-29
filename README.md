@@ -1,6 +1,26 @@
 ![MotriLoom](motriloom.svg)
 
-# MotriLoom Core · 融训 0.1.9
+[下载 Starter / Get Starter](https://github.com/Zeruik/motriloom/releases/download/v0.1.10/MotriLoom-Starter-0.1.10.zip) · 解压打开 START.html。卸载请用同版外层 Setup。 / Extract and open START.html. Keep this kit to remove its own copies.
+
+## 计划与结果 · Plan and evidence
+
+第 2 步核对分组、采集时间和单位。多列候选时查记录说明。收到数据不代表处理完成。没有可用时间证据请留空，仅离线配对。单位冲突时先核对原始说明，在副本里同时修正数值与单位。不要把同一对象的不同会话当成独立对象。
+
+第 3 步点「建议与预算」。逐列确认目标与输入，排除标签副本和未来信息。可先选 8 轮、45 秒试算，点「应用预算」，重新核对设置再预览。时间在轮次之间检查。预览不训练。修改已有运行时草稿另存。
+
+第 4 步需可选 CPU 扩展。暂停后等本轮保存，再停止。重开核对轮数后继续。第 5 步展开「计划、执行与对照」。旧报告缺少计划快照时，不能追认一致。历史回读不重新评估。重复导出打开原报告。
+
+合成烘箱反例仅用于教学。开发副本在 Debian CPU 按 6 轮、40 秒计划运行。4 个独立组，窗口 52 / 26 / 26。线性模型把测试样本全判成同一类，准确率 46.15%，宏 F1 0.316。多数类基线为 53.85%、0.350。不推荐此模型。先核对标签含义、时间和分组，在训练与验证集检查遗漏类别，下一次评估应使用新的独立组。没有在此发行包上重新训练。
+
+Review clock units and subject grouping in step 2. Receipt may precede readiness. In step 3 use Plan, edit the budget, check settings and preview. Save projects outside the application. Pause at a checkpoint in step 4. In step 5 compare the saved plan, actual epochs and baseline. Earlier reports may lack a plan snapshot.
+
+A synthetic development run on Debian CPU resumed after epoch one and completed six epochs. Accuracy 46.15% and macro F1 0.316 were below training majority at 53.85% and 0.350 on 26 held-out windows. Do not recommend this model. Review labels and missed classes on training and validation data. Reserve fresh groups for evaluation. No retraining on this package.
+
+Python 3.12.10 是 PSF 最后提供二进制安装器的 3.12 版本。之后的 3.12 安全修订只发布源码。不要为新电脑安装旧版或自行编译。请维护者核验有安全维护的本地 64 位 Python 3.12、Tk 和 Windows 启动器。没有合适环境时先离线阅读。练习和报告无需 PyTorch。训练需另备 pip 与对应系统的 13 个锁定文件。
+
+PSF stopped 3.12 binary installers after 3.12.10. Later security releases are source-only. Ask a maintainer to validate a supported local 3.12 environment with Tk and the Windows launcher where applicable. No runtime is bundled. Training wheels are optional.
+
+# MotriLoom Core · 融训 0.1.10
 
 **MIT 源码预览 · MIT source preview**
 
@@ -10,7 +30,7 @@ Review units, labels and usable windows before training. Save a checklist and co
 
 ## 第一课 · Start here
 
-[固定版本 ZIP](https://github.com/Zeruik/motriloom/archive/refs/tags/v0.1.9.zip) · [tar.gz](https://github.com/Zeruik/motriloom/archive/refs/tags/v0.1.9.tar.gz) · [中文教师指南](MotriLoom-Core/FIRST-LESSON.md) · [Bilingual guide](MotriLoom-Core/README.md)
+[固定版本 ZIP](https://github.com/Zeruik/motriloom/archive/refs/tags/v0.1.10.zip) · [tar.gz](https://github.com/Zeruik/motriloom/archive/refs/tags/v0.1.10.tar.gz) · [中文教师指南](MotriLoom-Core/FIRST-LESSON.md) · [Bilingual guide](MotriLoom-Core/README.md)
 
 1. 完整解压，打开 MotriLoom-Core 里的 First-Lesson.html。离线阅读无需 Python。运行应用需要本机已有 CPython 3.12 和 Tk。Windows 还需 Python 启动器。
    Extract the entire archive. Open First-Lesson.html in a browser for offline instructions. The application requires local CPython 3.12 and Tk, plus the Python launcher on Windows.
@@ -35,8 +55,8 @@ Check the next retained hip angle in degrees, window 4 and stride 1. Expect 3 gr
 04　点「保存清单」再「确认并预览」。可在此结束。保留整个项目目录，重开时选 project.motriloom。需要训练时先准备对应平台的 13 个锁定文件。点「开始新训练」，暂停后等检查点保存再停止。重开原项目点「继续原运行」。仅在参数确定后做最终测试并导出，再独立回读。
 Stop after review or prepare the 13 pinned CPU wheels. Wait for a saved checkpoint before stopping. Resume the same run. Finalize settings before testing and exporting, then verify independently.
 
-05　报告页选「对照与下一步」。预测误差越小越好，模型减基线为正表示更差。分类准确率和 Macro F1 越高越好，方向相反时逐类看召回率。只用训练和验证组调整。旧测试组不能拿来选参数。回读差为零只说明固定输入结果一致。
-Open Comparison and next steps. Lower forecast errors are better. Higher classification scores are better. Check class recall when the scores disagree. Tune using training and validation only. Never infer accuracy from matching export probes.
+05　报告页选「计划、执行与对照」。预测误差越小越好，模型减基线为正表示更差。分类准确率和 Macro F1 越高越好，方向相反时逐类看召回率。只用训练和验证组调整。旧测试组不能拿来选参数。回读差为零只说明固定输入结果一致。
+Open Plan, execution and comparison. Lower forecast errors are better. Higher classification scores are better. Check class recall when the scores disagree. Tune using training and validation only. Never infer accuracy from matching export probes.
 
 ## 内存不足时 · If memory runs low
 
@@ -89,9 +109,9 @@ The preview needs no CPU extension. In the JSON review check window_review.issue
 
 ## 重开已有报告 · Read saved results
 
-用「继续项目」打开已完成导出的表格项目。勾选「对照与下一步」查看分类指标和混淆矩阵或预测误差说明。第 5 步第一行显示权重文件与本机导出摘要的比对结果。不符时请停用这个副本，核对同一次导出的可信备份。缺少权重仍可查看历史报告。摘要损坏、读取失败或文件大小达到 50,000,000 字节时无法核对。历史回读误差即使为零，也只描述过去对固定输入的比较。打开报告不会运行推理。摘要一致不能证明来源、配置或分数可信，也不能识别权重和摘要被一起替换。换文件后请重开项目。
+用「继续项目」打开已完成导出的表格项目。勾选「计划、执行与对照」查看分类指标和混淆矩阵或预测误差说明。第 5 步第一行显示权重文件与本机导出摘要的比对结果。不符时请停用这个副本，核对同一次导出的可信备份。缺少权重仍可查看历史报告。摘要损坏、读取失败或文件大小达到 50,000,000 字节时无法核对。历史回读误差即使为零，也只描述过去对固定输入的比较。打开报告不会运行推理。摘要一致不能证明来源、配置或分数可信，也不能识别权重和摘要被一起替换。换文件后请重开项目。
 
-Reopen a table project after export. Step 5 shows the saved evaluation and baseline. Use Comparison and next steps for the confusion matrix or forecast error guide. The first line compares weights.safetensors with the local SHA-256 in probe.json. If they differ, stop using the copy and check a trusted backup. Missing weights allow historical review. Invalid records, read errors or files of 50,000,000 bytes or more prevent comparison. Even a zero historical probe error cannot verify the current files. No inference runs. Matching hashes cannot authenticate the source, settings or scores, or detect simultaneous replacement. Reopen after changing files.
+Reopen a table project after export. Step 5 shows the saved evaluation and baseline. Use Plan, execution and comparison for the confusion matrix or forecast error guide. The first line compares weights.safetensors with the local SHA-256 in probe.json. If they differ, stop using the copy and check a trusted backup. Missing weights allow historical review. Invalid records, read errors or files of 50,000,000 bytes or more prevent comparison. Even a zero historical probe error cannot verify the current files. No inference runs. Matching hashes cannot authenticate the source, settings or scores, or detect simultaneous replacement. Reopen after changing files.
 
 ## 实测与限制 · Evidence and limits
 
@@ -105,8 +125,8 @@ Earlier Debian development builds ran two synthetic CPU checks. The angle exerci
 
 ## 校验与许可 · Verification and licensing
 
-按 [SHA256SUMS](SHA256SUMS) 核对解压后的每个文件，清单本身除外。核心安装时使用 [core-files.json](MotriLoom-Core/core-files.json)。GitHub 可能重新压缩归档，不能套用其他 ZIP 的整包哈希。
-Verify extracted files against SHA256SUMS, excluding the checksum list itself. On Linux, run `sha256sum -c SHA256SUMS` from the extracted root. GitHub archives can be recompressed.
+按 [SHA256SUMS](SHA256SUMS) 核对解压后的每个文件，清单本身与 Starter 目录除外，后者按 Starter/SOURCE-SHA256SUMS 核对。核心安装时使用 [core-files.json](MotriLoom-Core/core-files.json)。GitHub 可能重新压缩归档，不能套用其他 ZIP 的整包哈希。
+Verify extracted files against SHA256SUMS, excluding the list and Starter folder. Verify Starter separately using Starter/SOURCE-SHA256SUMS. On Linux, run `sha256sum -c SHA256SUMS` from the extracted root. GitHub archives can be recompressed.
 
 [MIT](LICENSE) · [第三方说明 / Notices](MotriLoom-Core/NOTICE.md) · [SBOM](MotriLoom-Core/SBOM.json)
 

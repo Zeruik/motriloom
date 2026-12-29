@@ -21,6 +21,7 @@ def verify(folder):
     return dict(max_abs_error=float(np.max(abs(y-ref['output']))))
 
 def export(project,run,emit):
+    check(not (run/'model-card.json').exists(),'已有历史报告，请直接打开。','Existing report. Reopen it instead.')
     state=read_json(run/'state.json')
     c=read_json(run/'config.json')
     check(state['finished'] and state['config']==identity(c),'请先完成训练。','Finish training first.')
@@ -33,6 +34,12 @@ def export(project,run,emit):
     model.load_state_dict(load_file(src))
     model.eval()
     data,a=prepare(project,c)
+    from .report import match_review
+    reviewed=match_review(run,c,a)
+    check(state.get('reviewed')==reviewed and (not reviewed or
+          (state['data_hash']==identity(a)==identity(read_json(run/'data-card.json'))
+           and state['model_hash']==identity(spec))),
+          '运行证据与计划不符，停止导出。','Execution evidence changed. Export stopped.')
     ledger[key]=run.name
     project.save()
     x,y,_=data['test']
@@ -43,6 +50,8 @@ def export(project,run,emit):
     evaluate=registry.get('Evaluator','holdout')
     report=dict(test=evaluate(y,pred,labels),baseline=evaluate(y,base,labels),origin=a['origin'],
                 limitation='Offline observations only. Synthetic results do not establish real-world performance.')
+    if reviewed:
+        report['execution']=identity(state)
     atomic(run/'weights.safetensors',src.read_bytes())
     save(run/'probe.json',dict(output=probe(model,spec).tolist(),sha256=hash_file(src)))
     save(run/'model-card.json',report)

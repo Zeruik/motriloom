@@ -1,0 +1,18 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline'">
+<meta name="referrer" content="no-referrer"><title>融训 · 离线准备</title>
+<style>body{max-width:54rem;margin:auto;padding:1rem;color:#102b45;font:16px/1.7 system-ui;background:#f5f8fa}h1{border-top:6px solid #38cfa3;padding-top:.8rem}details,p{background:white;padding:1rem}summary{cursor:pointer;font-weight:bold}li{overflow-wrap:anywhere;margin-bottom:1rem}a{color:#006653}small{display:block}</style>
+<h1>融训 · 可选依赖准备</h1><p>Python 3.12.10 是 PSF 最后提供二进制安装器的 3.12 版本。之后的 3.12 安全修订只发布源码。不要为新电脑安装旧版或自行编译。请维护者核验有安全维护的本地 64 位 Python 3.12、Tk 和 Windows 启动器。没有合适环境时先离线阅读。练习和报告无需 PyTorch。训练需另备 pip 与对应系统的 13 个锁定文件。<br>PSF stopped 3.12 binary installers after 3.12.10. Later security releases are source-only. Ask a maintainer to validate a supported local 3.12 environment with Tk and the Windows launcher where applicable. No runtime is bundled. Training wheels are optional.</p>
+<p>仅供获准准备环境的老师或管理员。练习不需要训练文件。先看 <a href="START.html">入门说明</a>。本页没有下载脚本。确认许可和联网授权后才点击外部链接。离线时可用另一台获准的电脑下载，再将原件复制回来。不要把项目或个人资料放入依赖目录。
+<small>Optional preparation only. External links require authorized internet access. Use local folders next to this page. Checkers read expected files only. They never download, run or install the selected packages.</small></p>
+<h2>一　没有 Python 或 Tk</h2>
+<p>Windows 需要 64 位 CPython 3.12、Tcl/Tk 和启动器。请管理员通过 <a href="https://www.python.org/downloads/release/python-31211/">PSF 维护说明</a>核对安全更新和兼容性。不要选缺少 Tk 的 embeddable 包。Linux 由管理员使用系统认可的受签名软件源准备匹配的 python3.12 与 Tk，并在图形桌面运行。无统一 Linux 二进制下载。没有图形会话时不要尝试绕过限制。
+<small>Use an approved, maintained CPython 3.12 installation with Tk. Linux packages are distribution-specific. The Windows embeddable distribution does not supply Tk.</small></p>
+<details><summary>Windows 已批准的旧环境校验 · Legacy reference only</summary>
+<p>仅核对既有旧文件，不推荐为新机器安装历史版本。CPython 3.12.10 不是最新安全修订。请核对 <a href="https://www.python.org/downloads/release/python-31210/">PSF 发行说明</a>、发行者数字签名、<a href="https://docs.python.org/3.12/license.html">PSF 许可及第三方声明</a>。把已有完整安装器放入本页同级的 Python-Windows 文件夹，运行 Verify-Python.cmd。此项仅比对文件大小和 SHA-256，不验证签名，也不会启动安装器。<br>python-3.12.10-amd64.exe · 26,964,224 bytes<br><code style="overflow-wrap:anywhere">67b5635e80ea51072b87941312d00ec8927c4db9ba18938f7ad2d27b328b95fb</code>
+<small>For administrators checking an existing historical installer only. Consult current security guidance. Verify-Python.cmd checks bytes and SHA-256, not publisher signatures.</small></p></details>
+<h2>二　仅在需要训练时</h2>
+<p>仅用于受支持的 CPython 3.12 x64 与 pip。展开一个系统的清单，按原文件名分别保存。Windows 存入与本页同级的 Training-Windows，运行 Verify-CPU.cmd。Linux x86-64 glibc 存入 Training-Linux，运行 sh Verify-CPU.sh。检查通过后，仍需本人在训练页选择该目录才安装。只放 13 个匹配文件。不要解压或运行 wheel。显示 MISSING 请补齐，WRONG SIZE 或 WRONG SHA256 请停止使用该文件，向管理员核对来源。无网络时停在核对阶段即可。
+<small>Choose one platform only. Keep original filenames. A successful check does not install anything. Select the verified folder in Train only when ready. Missing or mismatched files must be replaced from the listed sources.</small></p>
+<p>以下为官方 PyPI 文件服务及 PyTorch CPU 文件链接。许可为锁定记录的顶层声明，不涵盖全部嵌套组件，不授权把依赖打包转发。/ Package license metadata does not settle redistribution of bundled libraries.</p>

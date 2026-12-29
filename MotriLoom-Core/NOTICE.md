@@ -10,7 +10,7 @@ No Qt library, PyAV binary, FFmpeg executable, x264 or x265 library ships in thi
 
 本压缩包只含原创程序、资源、说明与可选依赖清单。MIT 许可不改变任何第三方许可。Python 和 Tk 由本机提供。训练组件由获授权的管理员独立取得并审查。不要把旧版完整预览包或其运行时并入本包。
 
-### 0.1.9 · 用户自行准备依赖 / External dependencies
+### 0.1.10 · 用户自行准备依赖 / External dependencies
 
 应用不会自动联网。离线指南中的文件链接仅在用户点击后访问发布方。可使用 [Python 官方来源](https://www.python.org/downloads/) 或系统认可的包管理器。基础运行需要 Tk。训练文件来自 PyPI 文件服务与 [PyTorch CPU 索引](https://download.pytorch.org/whl/cpu/torch/)。SHA-256 校验固定文件内容，不能代替授权审查。
 

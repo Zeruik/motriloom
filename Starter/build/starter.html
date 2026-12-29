@@ -1,0 +1,20 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline'">
+<title>融训 · 从这里开始</title>
+<style>body{background:#f5f8fa;color:#102b45;font:17px/1.7 system-ui,sans-serif;max-width:48rem;margin:auto;padding:1.2rem}h1{border-top:6px solid #38cfa3;padding-top:1rem}section{background:white;padding:.25rem 1.3rem;margin:1rem 0}h2{font-size:1.2rem}small{display:block;color:#36586f}b{color:#006653}</style>
+<h1>融训 · MotriLoom Starter</h1><p>Python 3.12.10 是 PSF 最后提供二进制安装器的 3.12 版本。之后的 3.12 安全修订只发布源码。不要为新电脑安装旧版或自行编译。请维护者核验有安全维护的本地 64 位 Python 3.12、Tk 和 Windows 启动器。没有合适环境时先离线阅读。练习和报告无需 PyTorch。训练需另备 pip 与对应系统的 13 个锁定文件。<br>PSF stopped 3.12 binary installers after 3.12.10. Later security releases are source-only. Ask a maintainer to validate a supported local 3.12 environment with Tk and the Windows launcher where applicable. No runtime is bundled. Training wheels are optional.</p>
+<p>适用于 Core 0.1.10 的离线源码安装助手。没有内置 Python 或训练组件。请保留整个解压目录，卸载时还会用到。无需单独解压 Core.zip。
+<small>Offline source kit. Keep the extracted folder for removal. Leave Core.zip intact.</small></p>
+<p><a href="Prepare.html">没有 Python、Tk，或需要核对训练文件？ / Check prerequisites and optional files</a></p>
+<section><h2>1　这台电脑能用吗？</h2>
+<p>Windows 需要已安装的 64 位 Python 3.12、Tk 和 Python 启动器。Linux 需 python3.12、匹配的 Tk 和本地图形桌面。缺失时请管理员核对 Python 官方发行版或系统受信任软件源。不自动下载或更改 PATH。</p>
+<p>Windows 打开 <b>Check.cmd</b>。Linux 在终端运行 <b>sh Check.sh</b>。检查只核对解释器、Tcl、Tk 模块和程序文件。图形显示由安装向导实际打开时验证。
+<small>Windows needs Python 3.12 x64, Tk and the launcher. Linux needs python3.12, Tk and a graphical session. Check verifies local prerequisites and files. It does not test the display or install dependencies.</small></p></section>
+<section><h2>2　先完成一堂练习</h2><p>Windows 打开 <b>Setup.cmd</b>。Linux 运行 <b>sh Setup.sh</b>。选“安装到新目录”，再选可写的父目录。打开新目录里的 <b>MotriLoom.cmd</b> 或 <b>MotriLoom.sh</b>，选“双表练习与模板”。把项目保存在程序以外。两表均核对 available_ms，练习预期匹配 50 次。详见安装目录的 First-Lesson.html。
+<small>Use Setup, choose a parent folder and launch MotriLoom from the new copy. Choose Clock lesson. Check both readiness fields. Expect 50 matches. Store projects separately.</small></p>
+<p>只做练习、检查和查看报告无需 pip 或 PyTorch。训练另需 pip 与 CPU-LINKS.md 中对应平台的 13 个锁定文件。不要混用不同系统的文件。
+<small>Optional CPU training requires pip and 13 matching wheels. Review and lessons work without them.</small></p></section>
+<section><h2>3　换版、回退和移除</h2><p>每次安装另建目录。回退时打开旧副本。关闭融训后，重新打开<b>本助手最外层 Setup</b>，选择“移除已安装的副本”，选中该副本，核对位置再确认。只移除内容未变的程序文件和安装记录。新增项目、修改文件和另装的 CPU 扩展留在原处。旧版源码内的 Setup 只提供复制安装，不能移除。丢失安装记录时不会猜测删除范围。
+<small>Close the app. Use the outer Setup tool to remove a matching installation. Changed files, projects and optional CPU dependencies stay in place. Earlier standalone source copies are not managed.</small></p></section>
+<p>MIT · TechABJ · zeruik@qq.com</p></html>

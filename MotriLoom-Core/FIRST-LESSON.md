@@ -1,10 +1,28 @@
 # 融训第一课 · 用一套虚构记录完成离线分析
 
+## 计划与结果 · Plan and evidence
+
+第 2 步核对分组、采集时间和单位。多列候选时查记录说明。收到数据不代表处理完成。没有可用时间证据请留空，仅离线配对。单位冲突时先核对原始说明，在副本里同时修正数值与单位。不要把同一对象的不同会话当成独立对象。
+
+第 3 步点「建议与预算」。逐列确认目标与输入，排除标签副本和未来信息。可先选 8 轮、45 秒试算，点「应用预算」，重新核对设置再预览。时间在轮次之间检查。预览不训练。修改已有运行时草稿另存。
+
+第 4 步需可选 CPU 扩展。暂停后等本轮保存，再停止。重开核对轮数后继续。第 5 步展开「计划、执行与对照」。旧报告缺少计划快照时，不能追认一致。历史回读不重新评估。重复导出打开原报告。
+
+合成烘箱反例仅用于教学。开发副本在 Debian CPU 按 6 轮、40 秒计划运行。4 个独立组，窗口 52 / 26 / 26。线性模型把测试样本全判成同一类，准确率 46.15%，宏 F1 0.316。多数类基线为 53.85%、0.350。不推荐此模型。先核对标签含义、时间和分组，在训练与验证集检查遗漏类别，下一次评估应使用新的独立组。没有在此发行包上重新训练。
+
+Review clock units and subject grouping in step 2. Receipt may precede readiness. In step 3 use Plan, edit the budget, check settings and preview. Save projects outside the application. Pause at a checkpoint in step 4. In step 5 compare the saved plan, actual epochs and baseline. Earlier reports may lack a plan snapshot.
+
+A synthetic development run on Debian CPU resumed after epoch one and completed six epochs. Accuracy 46.15% and macro F1 0.316 were below training majority at 53.85% and 0.350 on 26 held-out windows. Do not recommend this model. Review labels and missed classes on training and validation data. Reserve fresh groups for evaluation. No retraining on this package.
+
+Python 3.12.10 是 PSF 最后提供二进制安装器的 3.12 版本。之后的 3.12 安全修订只发布源码。不要为新电脑安装旧版或自行编译。请维护者核验有安全维护的本地 64 位 Python 3.12、Tk 和 Windows 启动器。没有合适环境时先离线阅读。练习和报告无需 PyTorch。训练需另备 pip 与对应系统的 13 个锁定文件。
+
+PSF stopped 3.12 binary installers after 3.12.10. Later security releases are source-only. Ask a maintainer to validate a supported local 3.12 environment with Tk and the Windows launcher where applicable. No runtime is bundled. Training wheels are optional.
+
 课堂目标是看懂数据怎样分组、哪些观测在当时可用，以及怎样检查导出结果。不要导入学生档案或真实实验记录。练习不连接设备，不产生控制指令。
 
 ## 打开程序
 
-- **公开源码预览**。下载 [固定 v0.1.9 ZIP](https://github.com/Zeruik/motriloom/archive/refs/tags/v0.1.9.zip)，选择「全部解压」。打开 MotriLoom-Core 文件夹，双击 Setup.cmd，选安装父目录，然后在新副本里打开 MotriLoom.cmd。Windows 需要预先装好 64 位 Python 3.12、Tk、Python 启动器，训练还需要 pip。可请管理员从 [Python 官方 Windows 页面](https://www.python.org/downloads/windows/) 确认适用版本与安全更新，检查安装程序的发行方和数字签名。不要关闭系统保护。没有符合要求的环境时先暂停。
+- **公开源码预览**。下载 [固定 v0.1.10 ZIP](https://github.com/Zeruik/motriloom/archive/refs/tags/v0.1.10.zip)，选择「全部解压」。打开 MotriLoom-Core 文件夹，双击 Setup.cmd，选安装父目录，然后在新副本里打开 MotriLoom.cmd。Windows 需要预先装好 64 位 Python 3.12、Tk、Python 启动器，训练还需要 pip。可请管理员从 [PSF 3.12 安全维护说明](https://www.python.org/downloads/release/python-31211/) 确认适用版本与安全更新，检查安装程序的发行方和数字签名。不要关闭系统保护。没有符合要求的环境时先暂停。
 - **Linux**。本版在 Debian 13 和 CPython 3.12.16 上检查了安装和命令行，图形界面待验。请管理员用系统认可的渠道提前准备好依赖。解压后在文件属性中允许执行 MotriLoom.sh，选择运行。文件管理器不提供运行选项时请管理员准备启动入口。图形会话、权限和字体会因发行版而异。
 
 ## 双表练习 · Clock lesson
@@ -21,8 +39,8 @@ Check the next retained hip angle in degrees, window 4 and stride 1. Expect 3 gr
 04　点「保存清单」再「确认并预览」。可在此结束。保留整个项目目录，重开时选 project.motriloom。需要训练时先准备对应平台的 13 个锁定文件。点「开始新训练」，暂停后等检查点保存再停止。重开原项目点「继续原运行」。仅在参数确定后做最终测试并导出，再独立回读。
 Stop after review or prepare the 13 pinned CPU wheels. Wait for a saved checkpoint before stopping. Resume the same run. Finalize settings before testing and exporting, then verify independently.
 
-05　报告页选「对照与下一步」。预测误差越小越好，模型减基线为正表示更差。分类准确率和 Macro F1 越高越好，方向相反时逐类看召回率。只用训练和验证组调整。旧测试组不能拿来选参数。回读差为零只说明固定输入结果一致。
-Open Comparison and next steps. Lower forecast errors are better. Higher classification scores are better. Check class recall when the scores disagree. Tune using training and validation only. Never infer accuracy from matching export probes.
+05　报告页选「计划、执行与对照」。预测误差越小越好，模型减基线为正表示更差。分类准确率和 Macro F1 越高越好，方向相反时逐类看召回率。只用训练和验证组调整。旧测试组不能拿来选参数。回读差为零只说明固定输入结果一致。
+Open Plan, execution and comparison. Lower forecast errors are better. Higher classification scores are better. Check class recall when the scores disagree. Tune using training and validation only. Never infer accuracy from matching export probes.
 
 ## 另一条路线 · 单表教学
 
@@ -34,7 +52,7 @@ Open Comparison and next steps. Lower forecast errors are better. Higher classif
 6. 点「开始新训练」。训练时查看损失和验证值。点「暂停或继续」后等到显示已暂停，再点一次继续。点「停止并保留检查点」后也可恢复。若内存不足，等待其他作业结束，再用「继续项目」打开项目中的 project.motriloom。点「继续原运行」。显示已保存 1 轮时，会从第 2 轮开头重算。已训练完成的项目直接进入导出页。
 7. 确认不再调参后点「最终测试并导出」，再点「独立回读」。若导出被低内存保护中断，重新打开同一项目重试导出。若已导出，只重试独立回读。max_abs_error 为 0 代表固定检查输入的结果一致，不代表预测没有误差。查看 model-card.json 对照基线，保留整个 runs 子目录，单个权重文件不含全部预处理信息。
 
-8. 下次点「继续项目」打开原项目，直接到第 5 步查看报告。勾选「对照与下一步」查看每个类别的样本数和混淆矩阵。行是真实类别，列是预测类别。查看已有报告无需重做最终测试，不会重新加载权重。
+8. 下次点「继续项目」打开原项目，直接到第 5 步查看报告。勾选「计划、执行与对照」查看每个类别的样本数和混淆矩阵。行是真实类别，列是预测类别。查看已有报告无需重做最终测试，不会重新加载权重。
 
 ## 训练前先数窗口 · Check windows before training
 

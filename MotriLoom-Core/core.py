@@ -13,7 +13,7 @@ for key in ('OMP_NUM_THREADS','MKL_NUM_THREADS','OPENBLAS_NUM_THREADS','NUMEXPR_
 def main():
     from motriloom.core_local import install,setup_cpu,site,inspect_project,restore_draft
     args=sys.argv[1:]
-    if args and args[0] in ('inspect','inspect-draft','checklist','checklist-draft'):
+    if args and args[0] in ('execution','plan','inspect','inspect-draft','checklist','checklist-draft'):
         from motriloom.common import Problem
         from motriloom.project import Project
         try:
@@ -21,13 +21,28 @@ def main():
                 raise Problem('请选择一个项目目录。','Choose one project directory.')
             inspect=restore_draft if args[0].endswith('-draft') else inspect_project
             project=Project(Path(args[1]))
+            if args[0]=='execution':
+                from motriloom.report import execution_text, saved_report
+                if not project.meta['latest']:
+                    print('尚无运行，仅有计划或导入记录。 / No run yet.')
+                    return 0
+                run=project.run()
+                result=saved_report(project,run)
+                print('\n\n'.join(result) if result else execution_text(project,run))
+                return 0
+            if args[0]=='plan':
+                from motriloom.core_local import current_config
+                from motriloom.checklist import teaching_plan
+                project.verify()
+                print(teaching_plan(project,current_config(project)),end='')
+                return 0
             c,result=inspect(project)
             if args[0].startswith('checklist'):
                 from motriloom.checklist import checklist
                 print(checklist(project,c,result),end='')
             else:
                 print(json.dumps(result,ensure_ascii=False,allow_nan=False))
-        except (ValueError,OSError,KeyError,TypeError) as exc:
+        except (ValueError,OSError,KeyError,TypeError,IndexError,OverflowError) as exc:
             message=str(exc) if isinstance(exc,Problem) else '无法检查项目，请检查文件。 / Check project files.'
             print(json.dumps({'error':message},ensure_ascii=False),file=sys.stderr)
             return 2

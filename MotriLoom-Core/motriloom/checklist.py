@@ -1,7 +1,7 @@
 """Read-only teaching summary. Never include data rows, file paths or held-out scores."""
 import json
 from .common import check, identity, local_file, new_id
-from .tables import TIME_SCALES, unit_of
+from .tables import TIME_SCALES, unit_of, clock_unit, candidates, clock_basis
 
 WINDOW_HINTS = {
     'empty': '有集合没有窗口。请在第 3 步缩短窗口，检查间断和目标。 / Empty split. Check window, gaps and targets in step 3.',
@@ -19,7 +19,7 @@ ROLES = {'time':'采集列 Clock', 'time_unit':'时间单位 Unit', 'visible':'�
          'features':'输入列 Inputs'}
 FIELDS = {'target':'目标列 Target', 'task':'任务 Task', 'group':'隔离依据 Group',
           'window':'窗口行数 Window', 'stride':'移动行数 Stride', 'model':'模型 Model',
-          'device':'设备 Device'}
+          'device':'设备 Device', 'epochs':'轮数 Epochs', 'budget_seconds':'预算 Seconds'}
 
 
 def display(value):
@@ -97,6 +97,55 @@ def delivery_lines(report):
         yield '请核对两表共同时间基准和复位分段。 / Verify the shared clock and reset boundaries.'
 
 
+def baseline_text(task):
+    if task == 'forecast':
+        return '对照：训练目标均值，同一留出集比较 MAE 和 RMSE，越低越好。 / Training mean · lower MAE and RMSE.'
+    return '对照：训练集多数类，同一留出集比较准确率和宏 F1，越高越好。 / Training majority · higher accuracy and macro F1.'
+
+
+def teaching_plan(project,c):
+    """Header candidates only. Never rank inputs by outcomes or fit on holdout data."""
+    lines=['仅为建议，未训练。请核对数据说明。 / Suggestions only. No training.',
+           '第 2 步改分组和时钟，第 3 步改目标与输入。 / Edit groups and clocks in step 2, target and inputs in step 3.']
+    lines.append(f"当前 Current · {c['epochs']} 轮 / epochs · {c['budget_seconds']} 秒 / s")
+    for role,title in STREAMS.items():
+        m=c[role]
+        if not m:
+            continue
+        tab=project.table(m['file'])
+        lines.append(title)
+        blocked={m.get(k) for k in ('person','session','experiment','time','visible')}
+        for k in ('person','session','experiment','time','visible','receipt','target'):
+            options=candidates(tab.fields,k)
+            blocked.update(options)
+            if k=='target' and role!='primary':
+                continue
+            if options:
+                caption={'receipt':'接收 Receipt','target':'目标 Target'}.get(k,ROLES.get(k))
+                lines.append(caption+' · 候选 Candidates '+', '.join(map(display,options)))
+        lines.append('按人员隔离，同人会话不拆开。 / Keep subjects together.' if m['person']
+                     else '未选人员列，无法确认人员隔离。 / Subject isolation unverified.')
+        lines.append(f"时间 Clock {display(m['time'])} [{m['time_unit'] or '?'}] · {clock_basis(m)}")
+        lines.append('仅按采集配对。 / Offline capture only.' if not m.get('visible') else
+                     '核对处理完成时刻和共同时间原点。 / Verify readiness and shared origin.')
+        if role=='primary':
+            blocked.add(c['target'])
+            lines.append('所选目标 Target '+display(c['target']) if c['target'] else
+                         '尚未选目标，不能训练。 / Choose a target before training.')
+        stats=tab.stats()
+        lines.append('数值候选，按表头显示单位。排除未来值与标签副本。 / Numeric candidates. Exclude future data and label copies.')
+        for f in tab.fields:
+            if f in blocked or f=='source':
+                continue
+            q=stats[f]
+            if q['numeric'] or q['missing']==len(tab.rows):
+                lines.append(f"  {display(f)} [{display(unit_of(f)) if unit_of(f) else '未知 Unknown'}] · 数值 Numeric {q['numeric']} · 缺失 Missing {q['missing']}")
+    lines.extend([baseline_text(c['task']),
+                  '建议 CPU 线性模型先试 8 轮、45 秒。在轮次之间检查，可能超时。 / CPU linear trial, 8 epochs, 45 s checked between epochs.',
+                  '先检查窗口和验证指标。未达基线先查单位、标签与分组，勿反复查看测试集。 / Check validation first. Avoid tuning on the test set.'])
+    return '\n'.join(lines)+'\n'
+
+
 def checklist(project, c, report):
     check(report['config_sha256']==identity(c) and c['dataset']==project.dataset_id,
           '设置已更改，请重新核对。','Settings changed. Review again.')
@@ -131,7 +180,7 @@ def checklist(project, c, report):
         rate = f'{hz:g} Hz' if hz else '频率未知 / Rate unknown'
         unit = mapping['time_unit']
         lines.append(f"{title} · {display(mapping['time'])} [{unit}] · 估算 Estimated {rate}")
-        if unit_of(mapping['time']) not in TIME_SCALES and unit in TIME_SCALES:
+        if clock_unit(mapping['time']) not in TIME_SCALES and unit in TIME_SCALES:
             lines.append('  表头未注明时间单位。请和记录说明核对秒或毫秒等单位。 / No clock unit in header. Check the source.')
         if hz:
             lines.append(f'  相邻行典型间隔 Typical interval ≈ {1000/hz:.5g} ms')
@@ -164,6 +213,8 @@ def checklist(project, c, report):
                   '完全相同的跨集合窗口会拦截预览。 / Exact windows across splits block confirmation.',
                   '', *trace_lines(report['trace_review']),
                   '', '4   训练会怎样进行？ / What will training do?',
+                  baseline_text(c['task']),
+                  f"更新次数上限 Update ceiling {((counts['train']+c['batch']-1)//c['batch'])*c['epochs']} · 仅按训练窗口估算 / training windows only",
                   f"模型 Model {display(c['model'])} · 设备 Device {display(c['device'])} · 种子 Seed {c['seed']}",
                   f"最多 {c['epochs']} 轮，每轮遍历训练窗口。 / Up to {c['epochs']} passes over training windows.",
                   f"每批最多 {c['batch']} 个窗口，更新一次权重。 / Up to {c['batch']} windows per update.",

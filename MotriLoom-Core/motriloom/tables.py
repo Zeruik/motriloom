@@ -41,19 +41,59 @@ def unit_of(name):
     found = re.search(r"[\[(（【]([^\])）】]+)[\])）】]$", name)
     if found:
         u = found[1].strip()
-        return UNITS.get(u.casefold(), u)
+        return UNITS.get(u.casefold().replace("μ","µ"), u)
     for key in sorted(UNITS, key=len, reverse=True):
         if name.casefold().endswith("_"+key):
             return UNITS[key]
     return ""
 
 
+# Only exact stems and explicit unit tokens. Never infer a time scale from values.
+CLOCK_STEMS = {
+    "time": ("time","timestamp","capture","capture_time","tick","时间","时间戳","采集时间","采集时刻"),
+    "visible": ("available","visible","available_at","visible_time","feature_ready",
+                "feature_available","predictor_visible","可用时间","可见时间","处理完成时间"),
+    "receipt": ("received","receipt","received_at","接收时间","接收时刻"),
+}
+CLOCK_UNIT = re.compile(r"(?:_|\s+)(ns|ms|us|μs|s|秒|毫秒|微秒|纳秒)$")
+BRACKET = re.compile(r"(?:\[([^\[\]]+)\]|\(([^()]+)\)|（([^（）]+)）|【([^【】]+)】)$")
+
+
+def clock_header(field):
+    """Return the role and explicit unit tokens, including conflicting declarations."""
+    stem = field.strip().casefold()
+    units = []
+    for _ in range(2):
+        match = BRACKET.search(stem) or CLOCK_UNIT.search(stem)
+        if not match:
+            break
+        token = next(x for x in match.groups() if x).strip().replace("μ","µ")
+        units.append(UNITS.get(token,token))
+        stem = stem[:match.start()].rstrip()
+    stem = "_".join(stem.split())
+    role = next((k for k,v in CLOCK_STEMS.items() if stem in v), "")
+    return role, units
+
+
+def clock_unit(field):
+    role, units = clock_header(field)
+    if role and units:
+        return units[0] if len(set(units)) == 1 and units[0] in TIME_SCALES else ""
+    return unit_of(field) if unit_of(field) in TIME_SCALES else ""
+
+
 def candidates(fields, kind):
+    if kind in CLOCK_STEMS:
+        return [f for f in fields if clock_header(f)[0] == kind]
     return [f for f in fields if f.strip().casefold() in KNOWN[kind]]
 
 
 def suggest(fields, kind):
     options = candidates(fields, kind)
+    if kind in CLOCK_STEMS and len(options)==1:
+        _, units = clock_header(options[0])
+        if units and not clock_unit(options[0]):
+            return ""
     return options[0] if len(options) == 1 else ""
 
 
@@ -61,7 +101,7 @@ def clock_basis(mapping):
     field = mapping.get("visible","")
     if not field:
         return "capture_only"
-    return "receipt_proxy" if field.strip().casefold() in KNOWN["receipt"] else "mapped"
+    return "receipt_proxy" if clock_header(field)[0] == "receipt" else "mapped"
 
 
 def stamp(v, unit):

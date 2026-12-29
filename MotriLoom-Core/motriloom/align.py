@@ -11,7 +11,7 @@ from .common import Problem, check, identity, missing, number
 from .demo import ORIGIN
 from .media import RGB
 from .registry import registry
-from .tables import KNOWN, clock_basis, stamp, unit_of
+from .tables import BRACKET, UNITS, candidates, clock_header, clock_basis, stamp, unit_of
 
 
 @dataclass
@@ -45,16 +45,24 @@ def clock_columns(source, mapping, first=None):
           f"请选择 {source.name} 的时间列和单位。", f"Select the clock and unit for {source.name}.")
     check(len(set(required))==len(required) and set(required)<=fields,
           "时间、人员、会话和实验组应分别指定不同的列。", "Select distinct time and group columns.")
-    check(mapping["time"].strip().casefold() not in KNOWN["receipt"]+KNOWN["visible"],
+    check(clock_header(mapping["time"])[0] not in ("receipt","visible"),
           "采集时间不能用接收或可用时间代替。","Select capture time, not receipt or readiness.")
     if clock_basis(mapping)=="receipt_proxy":
-        check(not any(f.strip().casefold() in KNOWN["visible"] for f in fields),
+        check(not candidates(fields, "visible"),
               "另有可见时间列，请核对实际处理完成时刻。不要用接收时间替代。",
               "Use the feature-ready column instead of receipt time.")
-    declared = unit_of(mapping["time"])
-    check(declared not in ("s","ms","µs","ns") or declared==mapping["time_unit"],
-          f"采集时间表头标注为 {declared}，请核对单位或更正表头。",
-          f"Check clock units. The header specifies {declared}.")
+    for field in (mapping["time"], mapping.get("visible")):
+        if not field:
+            continue
+        role, units = clock_header(field)
+        check(len(set(units)) <= 1,
+              f"{field} 标有冲突的单位。请核对原始说明，在副本上修正。",
+              f"Conflicting clock units in {field}. Check the source and correct a copy.")
+        declared = units[0] if role and units else unit_of(field)
+        if role and units or declared in ("s","ms","µs","ns"):
+            check(declared == mapping["time_unit"],
+                  f"{field} 表头标注为 {declared}，所选为 {mapping['time_unit']}。请核对说明，在副本中统一单位。",
+                  f"Check clock units. The header specifies {declared} for {field}. Use the same clock units.")
     if first is not None:
         check(all(bool(mapping[k])==bool(first[k]) for k in roles[1:]),
               "两张表需要相同的分组维度，防止记录错配。", "Use matching grouping dimensions in both tables.")
@@ -64,9 +72,6 @@ def clock_columns(source, mapping, first=None):
         field=mapping["visible"]
         check(field not in required,
               "可见时间须独立于采集、分组与目标列。","Choose a distinct visibility column.")
-        unit=unit_of(field)
-        check(unit not in ("s","ms","µs","ns") or unit==mapping["time_unit"],
-              "可见与采集时间必须使用相同单位。","Use the same clock units.")
         required.append(field)
     return required
 
@@ -89,7 +94,22 @@ def verify_roles(source, mapping, config, secondary=False):
         check(config["target"] in fields and config["target"] not in required,
               "请选择单独的观测目标或分类标签。", "Choose a separate observation target or classification label.")
     inputs = set(mapping["features"])
-    clocks = {f for f in fields if f.strip().casefold() in KNOWN["visible"]+KNOWN["receipt"]}
+    identifiers = {f for role in ("person","session","experiment") for f in candidates(fields,role)}
+    chosen = inputs if secondary else inputs | {config["target"]}
+    check(not identifiers.intersection(chosen),
+          "标识列不能作为输入或目标。请改选观测列。","Keep identifiers out of inputs and targets.")
+    for field in chosen:
+        # Two explicit declarations for one column, not different units on separate sensors.
+        suffix = BRACKET.search(field)
+        outer = unit_of(field)
+        inner = unit_of(field[:suffix.start()].rstrip()) if suffix else ""
+        known = set(UNITS.values())
+        assigned = mapping["units"].get(field,"")
+        check(not (inner in known and outer in known and inner != outer) and
+              not (outer in known and assigned in known and assigned != outer),
+              f"{field} 单位冲突。请查说明并在副本中统一数值和单位。",
+              f"Conflicting sensor units for {field}. Reconcile values and units in a copy.")
+    clocks = set(candidates(fields,"visible")+candidates(fields,"receipt"))
     check(not inputs.intersection(clocks) and (secondary or config["target"] not in clocks),
           "接收和可用时刻只用于核对时间，不能作观测输入或目标。",
           "Keep receipt and readiness clocks out of features and targets.")
@@ -204,12 +224,32 @@ def visible_index(sequence, mapping, stats, *, include_latest=False):
     return at
 
 
+def check_subject_overlap(source, mapping, seqs, parts):
+    # A second subject header may expose a missed identity across sessions.
+    for field in candidates(source.fields,"person"):
+        if field == mapping["person"]:
+            continue
+        seen = {}
+        for group, rows in seqs.items():
+            if group not in parts:
+                continue
+            for _, _, row in rows:
+                value = row.get(field)
+                if missing(value):
+                    continue
+                owner = seen.setdefault(str(value).strip(),parts[group])
+                check(owner == parts[group],
+                      f"人员候选列 {field} 有标识跨集合。请回第 2 步核对人员列，勿将会话当独立对象。",
+                      f"Possible subject overlap in {field}. Verify person mapping in step 2.")
+
+
 def align(project, config):
     primary, aux = config["primary"],config["secondary"]
     source = project.table(primary["file"],config["options"])
     verify_roles(source,primary,config)
     seqs = index_rows(source.rows,primary)
     parts,n_independent = split_groups(seqs,config["group"])
+    check_subject_overlap(source,primary,seqs,parts)
     cols = field_rows(source,primary,"primary")
     raw_features = list(primary["features"])
     extra, second, mapped = [],{},None
@@ -226,6 +266,7 @@ def align(project, config):
             extra += list(RGB)
             cols += [dict(stream="frame",field=f,unit="1") for f in RGB]
         second = index_rows(rows,aux)
+        check_subject_overlap(mapped,aux,second,parts)
         check(set(seqs)&set(second),"两张表没有共同分组，请检查标识。","Check group IDs. The tables have no matching groups.")
     check(0<len(cols)<=96,"请选 1 至 96 个输入特征。","Choose 1–96 input features.")
     if config["model"]=="fusion":

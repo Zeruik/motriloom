@@ -140,7 +140,9 @@ class Studio:
             ttk.Label(options,text=label_text).pack(side='left')
             ttk.Spinbox(options,from_=1,to=256,width=4,textvariable=variable).pack(side='left',padx=5)
             variable.trace_add('write',lambda *_:self.invalidate())
-        ttk.Label(options,text='输入列 ↓ / Inputs ↓').pack(side='right')
+        ttk.Label(options,text='输入 Inputs ↓').pack(side='left')
+        button(options,'plan','建议与预算 / Plan',self.plan)
+        self.buttons['plan'].pack(side='right',fill='none')
         self.inputs=tk.Listbox(p,selectmode='multiple',exportselection=False,height=4,fg=NAVY,bg='white',
                                selectbackground=NAVY,selectforeground='white',borderwidth=0)
         self.inputs.pack(fill='both',expand=True)
@@ -171,7 +173,7 @@ class Studio:
         button(p,'export','最终测试并导出  /  Evaluate and export',lambda:self.final('export'),True)
         button(p,'verify','独立回读  /  Verify in a new process',lambda:self.final('verify'))
         self.details=tk.BooleanVar(value=False)
-        self.toggle=ttk.Checkbutton(p,text='对照与下一步 / Comparison and next steps',variable=self.details,
+        self.toggle=ttk.Checkbutton(p,text='计划、执行与对照 / Plan, execution and comparison',variable=self.details,
                                     command=self.render_report)
         self.toggle.pack(anchor='w',pady=3)
         panel=ttk.Frame(p)
@@ -251,7 +253,10 @@ class Studio:
             self.render_report()
             self.status.set('已打开本地报告 / Saved report · '+self.run.name)
         else:
-            self.status.set('训练完成，未找到导出报告。 / Training complete. No saved report.')
+            from .report import execution_text
+            self.report=(execution_text(self.project,self.run),'')
+            self.render_report()
+            self.status.set('训练完成，未评估。请先核对计划。 / Training complete. Review before evaluation.')
 
     def invalidate(self):
         if self.config:
@@ -362,6 +367,7 @@ class Studio:
                 if f in aux['features']:self.aux_inputs.selection_set('end')
             self.aux_inputs.pack(fill='x',before=self.accept)
         else:self.preview.pack(fill='x',before=self.buttons['inspect'])
+        self.trial=(c['epochs'],c['budget_seconds'])
         self.window.set(str(c['window']))
         self.stride.set(str(c['stride']))
         self.task.current(int(c['task']=='forecast'))
@@ -388,6 +394,11 @@ class Studio:
             self.status.set(recovery_text(self.run,state))
             self.refresh()
             if state=='finished':self.load_report()
+            elif (self.run/'state.json').exists():
+                from .report import execution_text
+                execution_text(p,self.run)
+                history=read_json(self.run/'state.json')['history']
+                self.audit.configure(text=self.audit.cget('text')+f" · 已保存 Committed {len(history)}/{c['epochs']} · {history[-1]['elapsed']:.3g}/{c['budget_seconds']} s")
             if has_draft(p):
                 self.status.set(self.status.get()+' · 可在导入页检查草稿 / Check draft in Import')
 
@@ -395,6 +406,20 @@ class Studio:
             warning=self.unselected_clocks()
             if warning:
                 self.status.set(warning+' · '+self.status.get())
+            if not p.meta.get('config'):
+                hints=[]
+                for title,role in [('主表 Primary',m),('视觉 Visual',aux)]:
+                    if role:
+                        names=p.table(role['file']).fields
+                        choices=candidates(names,'time')
+                        if len(choices)>1:
+                            hints.append(title+' · 多个采集候选，请选择 / Choose capture · '+', '.join(f[:30] for f in choices[:3]))
+                        elif not role.get('time_unit'):
+                            hints.append(title+' · 单位未知，请查原始说明 / Verify clock unit')
+                        elif choices:
+                            hints.append(title+' · 依表头建议，请确认 / Check header suggestion · '+choices[0][:30]+' → '+role['time_unit'])
+                if hints:
+                    self.status.set(' | '.join(hints)+' · '+self.status.get())
 
     def unselected_clocks(self):
         warnings=[]
@@ -474,7 +499,49 @@ class Studio:
             check(1<=len(value)<=3 and value.isascii() and value.isdecimal() and 1<=int(value)<=256,
                   '窗口和步长请填 1–256 的整数。','Use whole numbers from 1 to 256 for window and stride.')
             c[key]=int(value)
+        c['epochs'],c['budget_seconds']=self.trial
         return c
+
+    def plan(self):
+        from .checklist import teaching_plan
+        check(self.project,'请先导入。','Import a table first.')
+        c=self.selection()
+        text=teaching_plan(self.project,c)
+        win=tk.Toplevel(self.root)
+        win.title('建议与预算 / Plan')
+        win.transient(self.root)
+        win.geometry(f'{min(750,self.root.winfo_width())}x{min(580,self.root.winfo_height())}')
+        tools=ttk.Frame(win,padding=6)
+        tools.pack(side='bottom',fill='x')
+        fields=[]
+        for label,value in zip(('轮 Epochs','秒 Seconds'),self.trial):
+            ttk.Label(tools,text=label).pack(side='left')
+            box=ttk.Entry(tools,width=5)
+            box.insert(0,str(value))
+            box.pack(side='left',padx=3)
+            fields.append(box)
+        note=ttk.Label(win,text='只改预算，仍需核对设置。 / Review again after edits.')
+        note.pack(side='bottom')
+        def apply():
+            values=[box.get().strip() for box in fields]
+            if not all(v.isascii() and v.isdecimal() and len(v)<=4 and 1<=int(v)<=limit
+                       for v,limit in zip(values,(300,3600))):
+                note.configure(text='轮 Epochs 1–300 · 秒 Seconds 1–3600')
+                return
+            self.trial=tuple(map(int,values))
+            self.invalidate()
+            win.destroy()
+            self.status.set(f'已选 {self.trial[0]} 轮 / epochs · {self.trial[1]} 秒 / s · 请核对设置 / Check settings')
+        ttk.Button(tools,text='应用预算 / Apply',command=apply).pack(side='right')
+        ttk.Button(tools,text='返回 / Back',command=win.destroy).pack(side='right')
+        area=tk.Text(win,wrap='word',width=20,height=6,bg='white',fg=NAVY,relief='flat',padx=10,pady=8)
+        scroll=ttk.Scrollbar(win,command=area.yview)
+        area.configure(yscrollcommand=scroll.set)
+        scroll.pack(side='right',fill='y')
+        area.pack(fill='both',expand=True)
+        area.insert('1.0',text)
+        area.configure(state='disabled')
+        win.grab_set()
 
     def explain(self):
         project=self.project
@@ -604,7 +671,8 @@ class Studio:
         check(self.config and self.project,'请先确认任务并预览划分。','Review the task first.')
         check_current(self.project)
         if not self.run:
-            self.run=self.project.new_run(self.config)
+            from .core_local import reviewed_run
+            self.run=reviewed_run(self.project,self.config)
             self.banner.configure(text=self.banner.cget('text').removesuffix(' · 草稿 / Draft'))
             self.audit.configure(text=f"运行 / Run · {self.run.name} · {self.config['target']}\n"
                                       f"窗口 Window {self.config['window']} · 步长 Stride {self.config['stride']} · Seed {self.config['seed']}")
@@ -622,6 +690,9 @@ class Studio:
 
     def final(self,op):
         check(self.run and phase(self.run,False)=='finished','请先完成训练。','Finish training first.')
+        if op=='export' and (self.run/'model-card.json').exists():
+            self.load_report()
+            return
         check(site().is_dir(),CPU_NOTE,'Install the CPU extension.')
         if op=='verify':check((self.run/'probe.json').exists(),'请先导出。','Export first.')
         self.clear_report()
@@ -643,7 +714,7 @@ class Studio:
                 f=self.run/'state.json'
                 h=read_json(f)['history'] if f.exists() else []
                 text=TEXT[current]
-                if h:text+=f"   {len(h)}    loss {h[-1]['loss']:.4f}    validation {h[-1]['validation']:.4f}"
+                if h:text+=f"   {len(h)}/{self.config['epochs']} · {h[-1]['elapsed']:.2f}/{self.config['budget_seconds']} s    loss {h[-1]['loss']:.4f}    validation {h[-1]['validation']:.4f}"
                 self.status.set(text)
             self.root.after(250,self.tick)
             return

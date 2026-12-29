@@ -129,6 +129,72 @@ def reading_guide(config, data, card):
     return verdict, advice
 
 
+def match_review(run,c,data):
+    path=local_file(run,'reviewed.json')
+    if not path.exists():
+        return None
+    receipt=read_json(path)
+    expected=dict(schema='motriloom.reviewed/1',config=identity(c),dataset=c['dataset'],
+                  inputs=identity(data['columns_input']),split=identity(data['split']),
+                  groups=data['independent_groups'],counts=data['counts'],rule='split-v1')
+    check(receipt==expected,'实际输入或分组与计划不符，请保留记录，检查原项目。',
+          'Inputs or split differ from the saved plan. Check the original project.')
+    return identity(receipt)
+
+
+def execution_text(project,run):
+    from .checklist import display,baseline_text
+    from .core_local import current_config
+    c=current_config(project)
+    require(run==project.run())
+    project.verify()
+    if not local_file(run,'reviewed.json').exists():
+        if local_file(run,'state.json').exists():
+            require('reviewed' not in read_json(local_file(run,'state.json')))
+        return '无独立计划快照，无法核对执行。 / No saved plan snapshot. Execution unverified.'
+    receipt=read_json(local_file(run,'reviewed.json'))
+    require(receipt['config']==identity(c) and receipt['dataset']==project.dataset_id)
+    lines=['已确认计划 / Confirmed plan · '+run.name,
+           f"{c['task']} · {display(c['target'])} · {c['model']} · {c['group']} · seed {c['seed']}",
+           f"上限 Limits {c['epochs']} epochs · {c['budget_seconds']} s · 轮间检查 / between epochs",
+           baseline_text(c['task']), '配置 SHA-256 '+identity(c), '数据 SHA-256 '+project.dataset_id]
+    if not local_file(run,'state.json').exists():
+        return '\n'.join(lines+['尚无已保存轮次。 / No committed epoch yet.'])
+    data=read_json(local_file(run,'data-card.json'))
+    state=read_json(local_file(run,'state.json'))
+    model=read_json(local_file(run,'model.json'))
+    require(state['config']==identity(c) and state['reviewed']==match_review(run,c,data))
+    require(state['data_hash']==identity(data) and state['model_hash']==identity(model))
+    require(model['model']==c['model'] and model['task']==c['task'] and state['device']=='cpu')
+    history=state['history']
+    n=len(history)
+    require(1<=n<=c['epochs'] and 1<=state['best_epoch']<=n)
+    elapsed=0
+    for i,h in enumerate(history,1):
+        require(h['epoch']==i and elapsed<=score(h['elapsed'],math.inf))
+        elapsed=h['elapsed']
+    counts=data['counts']
+    reason='未完成，保留检查点 / Incomplete checkpoint'
+    if state['finished']:
+        if n==c['epochs']:
+            reason='达到轮数 / Epoch limit'
+        elif n-state['best_epoch']>=c['patience']:
+            reason='验证早停 / Early stopping'
+        elif elapsed>=c['budget_seconds']:
+            reason='达到时间预算 / Time budget'
+        else:
+            raise ValueError('Unexplained completion')
+    lines.append('输入 Inputs · '+', '.join(display(col['field'])+' ['+display(col['unit'])+']'
+                                        for col in data['columns_input']))
+    lines.extend(['实际记录 / Recorded execution · CPU · '+reason,
+                  f"已保存 Committed {n}/{c['epochs']} · {elapsed:.4g} s · 最佳轮 Best {state['best_epoch']}",
+                  '计时不含准备和已暂停等待。 / Excludes preparation and paused waits.',
+                  f"计划一致 Matched split-v1 · {receipt['groups']} groups · Train/Val/Test {counts['train']}/{counts['validation']}/{counts['test']}",
+                  '输入列 SHA-256 '+receipt['inputs'],'分组 SHA-256 '+receipt['split'],
+                  '仅核对本地记录一致性。 / Local consistency only.'])
+    return '\n'.join(lines)
+
+
 def saved_report(project, run):
     """Return summary and details for the selected run, or None before first export."""
     def load(name):
@@ -169,7 +235,12 @@ def saved_report(project, run):
         synthetic = origin != 'unclassified'
         source = '合成示例 / Synthetic' if synthetic else '来源未核实 / Unverified source'
         verdict, guidance = reading_guide(config, data, card)
-        details = guidance + details
+        if 'reviewed' in state or 'execution' in card or local_file(run,'reviewed.json').exists():
+            require(card['execution']==identity(state) and 'reviewed' in state)
+            record=execution_text(project,run)
+        else:
+            record='旧报告未保存独立计划，无法核对实际执行。 / No saved plan snapshot. Execution unverified.'
+        details = guidance + [record] + details
         summary = [weight_status(run), verdict, f'{source}   ·   留出测试 / Held-out test   ·   {total} 个窗口 / windows',
                    '本次只读历史结果，未运行推理。 / Saved results. No new inference.',
                    '模型 Model   '+model, '基线 Baseline   '+base, note,

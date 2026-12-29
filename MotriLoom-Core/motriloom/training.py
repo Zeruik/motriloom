@@ -13,10 +13,22 @@ def train(project,run,emit):
 def _train(project,run,emit,poll):
     c=read_json(run/'config.json')
     data,a=prepare(project,c,poll=poll)
-    save(run/'data-card.json',a)
+    from .report import match_review
+    reviewed=match_review(run,c,a)
+    check(not (run/'model-card.json').exists(),'已有历史报告，请只读查看。','Existing report. Reopen it instead.')
+    if (run/'state.json').exists():
+        prior=read_json(run/'state.json')
+        check(not prior['finished'] and prior['config']==identity(c) and prior.get('reviewed')==reviewed,
+              '已完成或计划变更，请重开。','Finished or changed plan. Reopen the project.')
     labels=a['labels']
     spec=dict(schema='motriloom.model/1',model=c['model'],features=len(a['mean']),hidden=c['hidden'],
               primary_count=len(c['primary']['features']),window=c['window'],task=c['task'],labels=labels,outputs=len(labels) or 1)
+    evidence={}
+    if reviewed:
+        evidence=dict(reviewed=reviewed,data_hash=identity(a),model_hash=identity(spec))
+        if (run/'state.json').exists():
+            check(all(prior[k]==v for k,v in evidence.items()),'恢复输入已变。','Resume evidence changed.')
+    save(run/'data-card.json',a)
     save(run/'model.json',spec)
     torch.set_num_threads(1)
     torch.manual_seed(c['seed'])
@@ -68,7 +80,7 @@ def _train(project,run,emit,poll):
         history.append(dict(epoch=epoch,loss=total/len(x),validation=val,elapsed=elapsed))
         check(torch.isfinite(torch.tensor(val)).item(),'验证损失异常。','Non-finite validation loss.')
         atomic(run/f'epoch-{epoch}.safetensors',pack(model.state_dict()))
-        status=dict(history=history,best_epoch=best_epoch,config=identity(c),device='cpu',finished=False)
+        status=dict(history=history,best_epoch=best_epoch,config=identity(c),device='cpu',finished=False,**evidence)
         previous=read_json(state)['best_epoch'] if state.exists() else None
         save(state,status)
         for stale in {previous,epoch-1}-{None,0,epoch,best_epoch}:

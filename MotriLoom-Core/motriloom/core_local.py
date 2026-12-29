@@ -136,6 +136,7 @@ def review_clocks(project, primary, secondary):
 def inspect_project(project,config=None):
     c=config if config is not None else current_config(project)
     check(c['dataset']==project.dataset_id,'数据已更改，请重新确认。','Review changed records.')
+    check(c.get('target'),'请先在第 3 步选择明确的预测目标或标签。','Choose a target or label in step 3.')
     # Review structural eligibility only. No test metrics, model fitting, or label approval here.
     validate('run',{**c,'confirmed':True})
     groups,parts,cols,a=align(project,c)
@@ -204,6 +205,7 @@ def draft_record(project, c, report):
 def save_review(project, c):
     """A subsequent preview must not replace the review belonging to an earlier run."""
     check_current(project)
+    check(c.get('target'),'请先在第 3 步选择明确的预测目标或标签。','Choose a target or label in step 3.')
     validate('run', c)
     _, report = inspect_project(project, c)
     if project.meta['latest']:
@@ -218,6 +220,28 @@ def save_review(project, c):
             project.meta['config'] = old
             raise
     return report
+
+
+def reviewed_run(project,c):
+    """Freeze the saved preview, not current widget values or a prior run."""
+    check_current(project)
+    check(project.dataset_id not in project.meta['holdouts'],
+          '本项目已评估留出集。请保留原报告，另用独立记录建新项目。',
+          'Holdout already used. Keep the original report and use new independent groups.')
+    if project.meta.get('latest'):
+        saved,report=restore_draft(project)
+    else:
+        saved=current_config(project)
+        report=read_json(local_file(project.path,'split-review.json'))
+    check(c['confirmed'] and identity(c)==identity(saved)==report['config_sha256']
+          and not report['window_review']['issues'],
+          '计划已变或存在问题。请重新核对划分。','Review the split again before starting.')
+    split={identity([a['person'],a['session'],a['experiment']])[:16]:a['split']
+           for a in report['assignments']}
+    receipt=dict(schema='motriloom.reviewed/1',config=identity(c),dataset=project.dataset_id,
+                 inputs=identity(report['inputs']),split=identity(split),groups=report['groups'],
+                 counts=report['window_review']['counts'],rule=report['rule'])
+    return project.new_run(c,reviewed=receipt)
 
 
 def has_draft(project):
@@ -247,7 +271,7 @@ def restore_draft(project):
         check(d['schema']=='motriloom.review-draft/1' and d['config_sha256']==identity(c),
               '草稿配置已变化，请重新预览。','Draft settings changed. Preview again.')
         # Hidden training parameters cannot be modified by opening a draft.
-        editable = {'primary','secondary','window','stride','task','target','group','device','model'}
+        editable = {'primary','secondary','window','stride','task','target','group','device','model','epochs','budget_seconds'}
         check(c['device']=='cpu' and c['model']=='linear' and
               all(c[k]==parent[k] for k in parent.keys()-editable),
               '草稿包含无法在任务页确认的修改。','Draft contains unsupported changes.')
@@ -260,7 +284,7 @@ def restore_draft(project):
                   '草稿的来源或对齐参数已变。','Draft source or alignment settings changed.')
         _, report = inspect_project(project,c)
         expected = draft_record(project,c,report)
-        if d.get('app') in ('0.1.7','0.1.8'):
+        if d.get('app') in ('0.1.7','0.1.8','0.1.9'):
             # Earlier source previews used this same structural draft schema.
             expected['app'] = d['app']
         check(identity(d)==identity(expected),
