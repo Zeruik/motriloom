@@ -167,16 +167,20 @@ class Project:
 
     def defaults(self):
         check(self.tables,"先导入一份带时间和分组的表格。","Import a table with timestamps and groups.")
-        name = "observations.csv" if self.synthetic else self.tables[0]
+        from .welcome import LESSON
+        trays = self.synthetic and self.tables == [LESSON]
+        name = 'observations.csv' if self.synthetic and not trays else self.tables[0]
         primary = self.mapping(name)
-        secondary = self.mapping("vision.jsonl",True) if self.synthetic else None
+        secondary = self.mapping("vision.jsonl",True) if self.synthetic and not trays else None
+        if trays:
+            primary.update(features=['mass_g','signal_V'],visible='available_ms')
         return dict(schema="motriloom.run/1", dataset=self.dataset_id, options=self.meta["options"].copy(),
                     primary=primary, secondary=secondary, target=suggest(self.table(name).fields,"target"),
                     task="classification", group="person" if primary["person"] else "session",
-                    confirmed=False, window=12, stride=2, horizon=1, sample_ms=0., max_gap_ms=0.,
+                    confirmed=False, window=4 if trays else 12, stride=2, horizon=1, sample_ms=0., max_gap_ms=0.,
                     missing="mask", scale="standard", model="linear", device="cpu",
-                    epochs=32, patience=8, batch=64, seed=42, learning_rate=.025, hidden=24,
-                    search=False, repeats=1, budget_seconds=120)
+                    epochs=3 if trays else 32, patience=8, batch=64, seed=42, learning_rate=.025, hidden=24,
+                    search=False, repeats=1, budget_seconds=30 if trays else 120)
 
     def new_run(self, config, *, reviewed=None):
         check(config["dataset"]==self.dataset_id, "数据已变更，请重新检查。", "Data changed. Review again.")

@@ -1,4 +1,4 @@
-"""Build an offline companion for the fixed, audited v0.1.13 source tree."""
+"""Build an offline companion for the fixed, audited v0.1.14 source tree."""
 from pathlib import Path
 import hashlib
 import io
@@ -23,8 +23,8 @@ def pack(entries):
 
 def build(root):
     sums=(root/'SHA256SUMS').read_bytes()
-    if sha(sums)!='5fff0ef9a1562b225409589dd599c35222ed7312ec1f75549e09daa0b35bab4e':
-        raise ValueError('Expected public v0.1.13')
+    if sha(sums)!='705d3314562cf61f2e494847873e07c976e52e84a6f564e37383e6391ced5b21':
+        raise ValueError('Expected public v0.1.14')
     core={}
     for line in sums.decode().splitlines():
         h,n=line.split('  ',1)
@@ -33,7 +33,7 @@ def build(root):
             raise ValueError(n)
         if n.startswith('MotriLoom-Core/'):
             core[n.split('/',1)[1]]=b
-    if len(core)!=55:
+    if len(core)!=57:
         raise ValueError('Incomplete Core')
     sbom=json.loads(core['SBOM.json'])
     sbom['metadata']['component']['name']='MotriLoom Starter for Core'
@@ -69,7 +69,7 @@ exit /b 1
         sh="""#!/bin/sh
 base=$(dirname "$(readlink -f "$0")") || exit 1
 if ! command -v python3.12 >/dev/null 2>&1; then
-    echo 'Python 3.12 missing. See START.html. No downloads.' >&2
+    echo '缺少 Python 3.12。请查看 START.html。 / Python 3.12 missing. See START.html. No downloads.' >&2
     exit 1
 fi
 exec python3.12 -ISB -X utf8 "$base/Starter.py"@OPTION@

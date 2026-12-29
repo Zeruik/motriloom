@@ -6,7 +6,7 @@
     "component": {
       "type": "application",
       "name": "MotriLoom Core",
-      "version": "0.1.13",
+      "version": "0.1.14",
       "licenses": [
         {
           "license": {

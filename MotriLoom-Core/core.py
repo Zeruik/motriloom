@@ -13,10 +13,25 @@ for key in ('OMP_NUM_THREADS','MKL_NUM_THREADS','OPENBLAS_NUM_THREADS','NUMEXPR_
 def main():
     from motriloom.core_local import install,setup_cpu,site,inspect_project,restore_draft
     args=sys.argv[1:]
-    if args and args[0] in ('exchange-save','exchange-check','exchange','handoff','template','execution','replay','plan','inspect','inspect-draft','checklist','checklist-draft'):
+    if args==['doctor']:
+        from motriloom.welcome import inspect_host,summary,advice
+        info=inspect_host()
+        print(summary(info))
+        print(advice(info))
+        print('检查未启动训练。 / Diagnostic only. No training started.')
+        return 0
+    if args and args[0] in ('worksheet','worksheet-check','exchange-save','exchange-check','exchange','handoff','template','execution','replay','plan','inspect','inspect-draft','checklist','checklist-draft'):
         from motriloom.common import Problem
         from motriloom.project import Project
         try:
+            if args[0] in ('worksheet','worksheet-check'):
+                from motriloom.lesson_review import worksheet,verify_text
+                if len(args)!=(3 if args[0]=='worksheet-check' else 2):
+                    raise Problem('请选择托盘项目，核验时另选 TXT。','worksheet PROJECT or worksheet-check PROJECT TXT')
+                project=Project(Path(args[1]))
+                text=worksheet(project,project.meta.get('config'))
+                print(verify_text(Path(args[2]),text) if len(args)==3 else text,end='')
+                return 0
             if args[0] in ('exchange-save','exchange-check'):
                 from motriloom.exchange import review_file
                 if len(args)!=5:
@@ -103,7 +118,7 @@ def main():
         try:
             return desktop(bool(args))
         except tk.TclError:
-            print('无法使用图形界面。请在本地图形桌面重开并检查 Tk。 / Open in a local graphical session and check Tk.',file=sys.stderr)
+            print('无法使用图形界面。请在本地图形桌面重开并检查 Tk。 / Open on a local desktop. 请运行离线检查 / Run python3.12 core.py doctor or see START-HERE.txt.',file=sys.stderr)
             return 2
     else:
         raise SystemExit('Unknown operation')

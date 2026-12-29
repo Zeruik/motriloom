@@ -1,6 +1,16 @@
 # 融训第一课 · 用一套虚构记录完成离线分析
 
-## 0.1.13 · 合成小车与计划恢复 / Cart review and saved plans
+## 0.1.14 · 托盘练习 / First lesson
+
+需要已有受维护的 Python 3.12、Tk，Windows 另需 Python 启动器。先用 Check 检查 Starter，再用 Setup 安装独立副本。保留旧版，项目放在程序外。无需训练组件。若缺少依赖，请维护者查看 Prepare.html 或 Core 的 CPU-LINKS.md。请勿自行安装来源不明的运行库。
+
+首次使用向导 → 托盘练习 → 核对时间与分组 → 核对设置 → 确认并预览 → 练习总结 → 导出 TXT。时间单位选 ms，托盘选 subject。映射选错可修正和撤销。1 个空电压值因窗口重叠影响 2 个训练位置。保存的是计划，没有模型分数。重开项目后选复算计划，再核验 TXT。打印用文本编辑器，请保留原件。
+
+Use maintained Python 3.12 with Tk and the Windows launcher where applicable. Keep each kit for removal. Install side by side and store projects elsewhere. Choose Get started → New lesson. Check clocks, settings and split, then open Worksheet. No training needed. Save TXT and reopen the same project to resume the plan and verify the text. Use Tab and Space for buttons. Escape closes the guide or worksheet.
+
+Windows 自动 Tk 与 Debian CLI 已测。Linux GUI、人工双击安装、屏幕阅读器、实体打印和本版完整训练未验证。 / Tested with automated Windows Tk and Debian CLI. Linux GUI, manual installation, screen readers, physical printing and full training remain unverified.
+
+## 合成小车与计划恢复 / Cart review and saved plans
 
 本地源码预览。先准备受维护的 Python 3.12 和 Tk，Windows 还需要 Python 启动器。安装到新目录，项目另存。无需 PyTorch。打开「交换包」→「小车」，看 2/6。另存决策清单，退出重开，选「小车」→「复算清单」。选「过期」应为 0/6，不能通过小车清单。固定摘要和说明见 Core 内 lessons/README.md。
 
@@ -66,7 +76,7 @@ PSF stopped 3.12 binary installers after 3.12.10. Later security releases are so
 
 ## 打开程序
 
-- **公开源码预览**。下载 [固定 v0.1.13 ZIP](https://github.com/Zeruik/motriloom/archive/refs/tags/v0.1.13.zip)，选择「全部解压」。打开 MotriLoom-Core 文件夹，双击 Setup.cmd，选安装父目录，然后在新副本里打开 MotriLoom.cmd。Windows 需要预先装好 64 位 Python 3.12、Tk、Python 启动器，训练还需要 pip。可请管理员从 [PSF 3.12 安全维护说明](https://www.python.org/downloads/release/python-31211/) 确认适用版本与安全更新，检查安装程序的发行方和数字签名。不要关闭系统保护。没有符合要求的环境时先暂停。
+- **公开源码预览**。下载 [固定 v0.1.14 ZIP](https://github.com/Zeruik/motriloom/archive/refs/tags/v0.1.14.zip)，选择「全部解压」。打开 MotriLoom-Core 文件夹，双击 Setup.cmd，选安装父目录，然后在新副本里打开 MotriLoom.cmd。Windows 需要预先装好 64 位 Python 3.12、Tk、Python 启动器，训练还需要 pip。可请管理员从 [PSF 3.12 安全维护说明](https://www.python.org/downloads/release/python-31211/) 确认适用版本与安全更新，检查安装程序的发行方和数字签名。不要关闭系统保护。没有符合要求的环境时先暂停。
 - **Linux**。本版在 Debian 13 和 CPython 3.12.16 上检查了安装和命令行，图形界面待验。请管理员用系统认可的渠道提前准备好依赖。解压后在文件属性中允许执行 MotriLoom.sh，选择运行。文件管理器不提供运行选项时请管理员准备启动入口。图形会话、权限和字体会因发行版而异。
 
 ## 双表练习 · Clock lesson
@@ -129,3 +139,23 @@ Open Plan, execution and comparison. Lower forecast errors are better. Higher cl
 **支持范围**　Windows 独立桌面使用合成数据和历史报告自动操作 Tk 控件。人工双击、Debian 本版图形界面与本版完整训练待验。合成结果不代表实际效果。
 
 © 2026 TechABJ · zeruik@qq.com
+
+## 首次使用向导 / Get started
+
+
+开发树首屏显示当前解释器、Tk 与可用内存估计。选择「首次使用向导」可刷新检查，用 Escape 返回。仅检测当前运行环境，不搜索其他 Python，不联网，不运行训练库。图形界面本身需要已有 Python 3.12 和 Tk，Windows 启动脚本还需要 Python 启动器。若已有 Python 但不能显示窗口，可请维护者运行 python -ISB -X utf8 core.py doctor。发现 Tk 模块不保证能显示窗口。看到扩展文件也不保证训练可用。
+
+1. 选「托盘练习」，在程序目录外选择保存位置。每个合成托盘 24 条观测，共 6 组。时间戳与可用时刻均用毫秒。将单位误选为秒会被拦截，改回 ms 后点「核对时间与分组」。
+2. 点「核对设置」。质量 mass_g 与电压 signal_V 用于分类，label 是设计的合成类别。一个空电压出现在两个重叠训练窗口中，保留缺失掩码。每个托盘只属于一个集合。默认 4 行窗口，步长 2，训练/验证/测试各有 44/11/11 个窗口。确认预览只保存设置和划分证据。
+3. 下次在向导点「继续项目」，选 project.motriloom，再点「复算计划」。3 轮、30 秒、种子 42 是预算。没有训练就不会产生分数或权重。低内存或缺依赖不影响复算。需要训练时请维护者按发行包 CPU-LINKS.md 准备并核验离线文件。内存估计只是当时快照，资源充足后再检查。检查不会自动转为训练。
+
+Choose Get started → New lesson. Select a local folder outside the app. Verify ms and available_ms, then Check clocks and Check settings. The synthetic tray exercise uses mass and voltage, including one missing voltage, with 44/11/11 windows split by tray. Confirm to save a plan. Reopen project.motriloom and choose Resume plan to verify it without training. The CPU check inspects files only. Use a maintained Python 3.12 and Tk setup and have a maintainer check any optional offline wheels. The two Kinet examples remain separate, read-only decision reviews.
+
+### 纠错和打印练习总结 / Correct and print a worksheet
+
+1. 在内置合成托盘项目的第 2 步核对时间与分组。每个托盘从零计时，漏选 subject 会把不相干的时钟当成重复记录。不要删行。点「修正映射」恢复整套练习字段，可用同一按钮撤销。只改当前选择，未写入原件或保存新计划。外部表格不提供这个快捷修正。
+2. 核对设置，确认预览。第 4 步点「练习总结」即可查看未训练的分类计划。一个空电压值在默认重叠窗口里影响两个训练位置。改变窗口或特征会改变计数。验证与留出只列窗口数，预算不表示已执行。
+3. 选「导出 TXT」，保存在项目之外，用文本编辑器的打印功能输出。保留原 TXT 不重新保存。Escape 返回。下次重开项目，选「复算计划」并继续，在「练习总结」中选「核验 TXT」。错误计划、已开始运行、原件变化或 TXT 字节变化都会阻止通过。核验说明内容一致，不能证明作者身份。
+4. 维护者可运行 python -ISB -X utf8 core.py worksheet PROJECT 查看内容，或用 worksheet-check PROJECT FILE.txt 核验 GUI 导出的原始 UTF-8 BOM 文件。终端输出重定向可能改变编码，不用于代替导出。
+
+Each tray starts at zero. Keep all records and choose Fix to restore the built-in mapping, or Undo to reverse it before saving. Confirm the preview, open Worksheet in step 4 and save TXT outside the project. Print from a text editor without resaving. Reopen the project, resume the plan and verify the original TXT. The worksheet describes an unstarted plan only. Holdout values, row identifiers and scores are excluded.

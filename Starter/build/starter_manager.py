@@ -1,4 +1,4 @@
-"""Offline user install and receipt-bound removal for the reviewed Core 0.1.13 archive."""
+"""Offline user install and receipt-bound removal for the reviewed Core 0.1.14 archive."""
 import argparse
 from hashlib import sha256
 import json
@@ -13,8 +13,8 @@ ROOT = Path(__file__).resolve().parent
 ARCHIVE = ROOT / 'Core.zip'
 MANIFEST = 'core-files.json'
 RECEIPT = '.motriloom-starter.json'
-PIN = 'd5e3ad65e9a2678a3a22cf55eced6b5145d1b17e2249e66d4d89f8f63a119c94'
-NAME = 'MotriLoom Core 0.1.13'
+PIN = '97beb703f7b878c99a6a8292e4ed335e29bfd6c233cb3e38370d667da486596f'
+NAME = 'MotriLoom Core 0.1.14'
 
 
 def require(ok, message='安装包损坏，请重新核对。 / Check the original kit.'):
@@ -29,7 +29,7 @@ def digest(data):
 def files():
     require(ARCHIVE.is_file() and ARCHIVE.stat().st_size < 2000000)
     with ZipFile(ARCHIVE) as z:
-        require(len(z.infolist()) == 55 and sum(f.file_size for f in z.infolist()) < 5000000)
+        require(len(z.infolist()) == 57 and sum(f.file_size for f in z.infolist()) < 5000000)
         manifest = z.read(MANIFEST)
         require(digest(manifest) == PIN)
         known = json.loads(manifest)
@@ -139,8 +139,8 @@ def wizard(tk):
     try:
         root=tk.Tk()
     except tk.TclError as exc:
-        raise ValueError('无法打开图形桌面。请在本地图形会话中启动。 / Tk needs a working graphical session.') from exc
-    root.title('融训 · MotriLoom Core 0.1.13')
+        raise ValueError('无法打开图形桌面。请在本地图形会话中启动。 / Tk needs a graphical desktop. See START.html. Use --check for an offline check.') from exc
+    root.title('融训 · MotriLoom Core 0.1.14')
     root.resizable(True,True)
     def action(uninstall=False):
         folder=filedialog.askdirectory(parent=root,mustexist=True,title=(
@@ -165,7 +165,7 @@ def wizard(tk):
             messagebox.showerror('操作未完成 / Incomplete',str(exc),parent=root)
     pane=ttk.Frame(root,padding=22)
     pane.pack(fill='both',expand=True)
-    ttk.Label(pane,text='融训  ·  MotriLoom Core  0.1.13',font=('TkDefaultFont',16)).pack(anchor='w')
+    ttk.Label(pane,text='融训  ·  MotriLoom Core  0.1.14',font=('TkDefaultFont',16)).pack(anchor='w')
     ttk.Label(pane,text='Python 3.12 + Tk 已就绪。双表练习无需训练扩展。\n'
               'Ready for lessons. CPU training is optional.\n'
               '保留此工具以便卸载。项目请另存。\nKeep this kit for removal. Store projects separately.').pack(anchor='w',pady=14)

@@ -6,8 +6,10 @@ import tempfile
 import tkinter as tk
 from tkinter import ttk,filedialog,messagebox
 from . import ROOT
+from .welcome import inspect_host, summary, advice, tray_lesson, LESSON
 from .common import Problem,check,new_id,read_json
 from .project import Project
+from .lesson_review import is_tray, FIELDS, WHY, wrong_field, worksheet, verify_text
 from .core_local import install,imported,review_clocks,site,NOTICE,CPU_NOTE
 from .core_local import DRAFT_FILE, check_current, current_config, has_draft, restore_draft, save_review
 from .report import saved_report
@@ -37,7 +39,7 @@ class Studio:
         self.buttons={}
         self.fields={}
         self.confirm=tk.BooleanVar(value=False)
-        self.status=tk.StringVar(value='选择合成示例或导入一份本地表格。 / Choose the sample or a local table.')
+        self.status=tk.StringVar(value='先点「首次使用向导」，无需训练即可预览。 / Get started without training.')
         root.title('MotriLoom Core · 融训')
         scale=max(1.,round(root.winfo_fpixels('1i')/96,1))
         width=min(round(850*scale),root.winfo_screenwidth()-36)
@@ -83,8 +85,14 @@ class Studio:
             w.pack(fill='x',pady=3)
             self.buttons[key]=w
         p=pages[0]
-        label(p,'从一份虚构的双髋观测记录开始。无需摄像头、显卡或联网。\nStart with synthetic sensor and visual features.')
-        button(p,'demo','创建合成示例  /  Start a synthetic lesson',self.demo,True)
+        self.host_label=label(p,summary(inspect_host(root)))
+        first=ttk.Frame(p)
+        first.pack(fill='x')
+        button(first,'welcome','首次使用向导 / Get started',self.welcome,True)
+        button(first,'demo','其他合成示例 / Other demo',self.demo)
+        for key in ('welcome','demo'):
+            self.buttons[key].pack(side='left',fill='x',expand=True)
+        self.buttons['welcome'].focus_set()
         button(p,'import','导入 CSV、TSV 或 JSONL  /  Import a local table',self.load)
         pair_row=ttk.Frame(p)
         pair_row.pack(fill='x')
@@ -116,6 +124,8 @@ class Studio:
             grid.columnconfigure(2*c+1,weight=1)
             widget.bind('<<ComboboxSelected>>',lambda _:self.invalidate())
             self.fields[key]=widget
+        self.group_title=grid.grid_slaves(row=1,column=0)[0]
+        self.undo_mapping=None
         self.primary_title=label(p,'')
         self.aux_box=ttk.LabelFrame(p)
         self.aux_fields={}
@@ -134,6 +144,8 @@ class Studio:
         button(self.clock_actions,'reuse','复用映射 / Reuse fields',self.reuse)
         button(self.clock_actions,'restore','复算计划 / Resume plan',lambda:self.explain(resume=True))
         self.buttons['restore'].pack_forget()
+        button(self.clock_actions,'repair','修正映射 / Fix',self.fix_fields)
+        self.buttons['repair'].pack_forget()
         button(self.clock_actions,'inspect','核对时间与分组 / Check clocks',self.inspect,True)
         for key in ('reuse','inspect'):
             self.buttons[key].pack(side='left',fill='x',expand=True)
@@ -173,7 +185,12 @@ class Studio:
         p=pages[3]
         self.audit=label(p,'')
         self.extension=label(p,'')
-        button(p,'cpu','选择已核验的离线依赖文件夹  /  Add offline CPU wheels',self.cpu)
+        self.cpu_row=ttk.Frame(p)
+        self.cpu_row.pack(fill='x')
+        button(self.cpu_row,'worksheet','练习总结 / Worksheet',self.lesson_sheet)
+        self.buttons['worksheet'].pack_forget()
+        button(self.cpu_row,'cpu','选择离线依赖 / Add offline CPU wheels',self.cpu)
+        self.buttons['cpu'].pack(side='left',fill='x',expand=True)
         button(p,'train','训练或恢复线性模型  /  Train or resume linear model',self.train,True)
         controls=ttk.Frame(p)
         controls.pack(fill='x')
@@ -233,8 +250,9 @@ class Studio:
         return bool(self.project and self.project.dataset_id in self.project.meta['holdouts'])
 
     def refresh(self):
-        ready=site().is_dir()
-        self.extension.configure(text='CPU 扩展已安装 / CPU extension installed' if ready else CPU_NOTE)
+        host=inspect_host(self.root)
+        self.host_label.configure(text=summary(host))
+        self.extension.configure(text=advice(host))
         active=self.proc is not None
         training=active and self.op=='train'
         can_restore=bool(self.project and self.project.meta.get('config')
@@ -243,13 +261,25 @@ class Studio:
         self.buttons[hidden].pack_forget()
         if not self.buttons[visible].winfo_manager():
             self.buttons[visible].pack(before=self.buttons['inspect'],side='left',fill='x',expand=True)
+        trays=is_tray(self.project)
+        self.group_title.configure(text='托盘 Tray' if trays else '人员 Person')
+        for key,anchor,show in [('repair','inspect',trays),('worksheet','cpu',trays and can_restore)]:
+            if not show:
+                self.buttons[key].pack_forget()
+            elif not self.buttons[key].winfo_manager():
+                self.buttons[key].pack(before=self.buttons[anchor],side='left',fill='x',expand=True)
+        if trays and not can_restore:
+            self.buttons['reuse'].pack_forget()
         for key,b in self.buttons.items():
             state=(training if key in ('pause','stop') else not active)
             if key=='restore' and not can_restore:state=False
+            if key=='worksheet' and not (self.config and trays and can_restore):state=False
             if key=='reuse' and (not self.project or self.project.synthetic or self.project.meta.get('config')):state=False
             if key=='train' and (not self.config or self.holdout_used()):state=False
             b.configure(state='normal' if state else 'disabled')
+        self.check_only=host['cpu']!='unverified' or host['low'] is not False or not host['python312']
         self.buttons['train'].configure(text='测试集已使用 / Holdout used' if self.holdout_used() else
+                                         '检查训练条件 / Check training requirements' if self.check_only else
                                          '继续原运行 / Resume saved run' if self.run else
                                          '开始新训练 / Start new run')
         for i in range(5):
@@ -316,6 +346,72 @@ class Studio:
         self.run=None
         self.audit.configure(text='')
         self.buttons['train'].configure(state='disabled',text='开始新训练 / Start new run')
+        self.buttons['worksheet'].configure(state='disabled')
+        self.undo_mapping=None
+        self.buttons['repair'].configure(text='修正映射 / Fix')
+
+    def welcome(self):
+        win=tk.Toplevel(self.root)
+        win.title('首次使用 / Get started')
+        win.transient(self.root)
+        win.geometry(f'{min(700,self.root.winfo_width())}x{min(530,self.root.winfo_height())}')
+        actions=ttk.Frame(win,padding=5)
+        actions.pack(side='bottom',fill='x')
+        for i in range(2):
+            actions.columnconfigure(i,weight=1)
+        scroll=ttk.Scrollbar(win)
+        scroll.pack(side='right',fill='y')
+        area=tk.Text(win,wrap='word',font=self.result.cget('font'),padx=12,pady=8,
+                     fg=NAVY,bg='white',yscrollcommand=scroll.set,takefocus=True)
+        area.pack(fill='both',expand=True)
+        scroll.configure(command=area.yview)
+
+        def update():
+            info=inspect_host(self.root)
+            self.host_label.configure(text=summary(info))
+            area.configure(state='normal')
+            area.delete('1.0','end')
+            area.insert('end',summary(info)+'\n'+advice(info)+'\n\n'
+                '1  先预览，不训练 / Preview without training\n'
+                '选「托盘练习」并指定本机保存位置。6 个虚构托盘，每个 24 条，间隔 100 ms。'
+                '检查时间单位 ms 和可用时间 available_ms。一个信号值缺失，用掩码标记，不补标签。\n'
+                'Choose a local folder. Six synthetic trays, 24 readings each. Check ms and availability. One missing signal is masked.\n\n'
+                '2  核对计划 / Review the plan\n'
+                '点「核对时间与分组」，再「核对设置」。用质量 g 和电压 V 区分两类物件，label 是目标。'
+                '先按托盘分组，避免相邻窗口跨集合。确认预览只保存计划。\n'
+                'Check clocks and settings. Use mass and voltage to classify label. Split by tray before windowing. Confirm saves the plan only.\n\n'
+                '3  下次继续 / Return later\n'
+                '选「继续项目」打开 project.motriloom，再点「复算计划」。复算检查原件和设置，'
+                '不会生成模型或分数。交换包是另一项只读练习。\n'
+                'Reopen project.motriloom and choose Resume plan. This rechecks files and settings, without fitting a model.')
+            area.configure(state='disabled')
+            area.yview_moveto(0)
+
+        def leave(fn=None):
+            win.destroy()
+            self.buttons['welcome'].focus_set()
+            if fn:
+                self.guard(fn)
+
+        def practice():
+            folder=pick_folder('新建合成托盘项目 / Save synthetic tray project')
+            if folder:
+                self.show(tray_lesson(folder))
+                self.status.set('144 条合成观测 · 核对 ms 与 available_ms，点「核对时间与分组」。 / Check ms and available_ms.')
+                self.buttons['inspect'].focus_set()
+
+        for i,(title,fn) in enumerate([('托盘练习 / New lesson',lambda:leave(practice)),
+                                       ('继续项目 / Reopen',lambda:leave(self.reopen)),
+                                       ('重新检测 / Refresh',update),('返回 / Back',leave)]):
+            b=ttk.Button(actions,text=title,command=fn,style='TButton' if i else 'Accent.TButton')
+            b.grid(row=i//2,column=i%2,sticky='ew',padx=2,pady=2)
+            if not i:b.focus_set()
+            b.bind('<Return>',lambda event,button=b:button.invoke())
+        win.bind('<Escape>',lambda _:leave())
+        area.bind('<Tab>',lambda e:(e.widget.tk_focusNext().focus_set(),'break')[1])
+        win.protocol('WM_DELETE_WINDOW',leave)
+        update()
+        win.grab_set()
 
     def demo(self):
         parent=pick_folder('选择保存位置 / Save lesson')
@@ -532,7 +628,97 @@ class Studio:
         return (selected(self.base['primary'], self.fields),
                 selected(self.base['secondary'], self.aux_fields))
 
+    def check_lesson(self):
+        if not is_tray(self.project):
+            return
+        key=wrong_field({k:w.get() for k,w in self.fields.items()})
+        if key:
+            self.invalidate()
+            self.tabs.select(1)
+            self.fields[key].focus_set()
+            value=FIELDS[key] or '空白 / blank'
+            raise Problem(f'{WHY[key]} 请选择 {value}，或点「修正映射」。','Choose '+value+' or Fix.')
+
+    def fix_fields(self):
+        if not is_tray(self.project):
+            return
+        current={k:w.get() for k,w in self.fields.items()}
+        previous=self.undo_mapping
+        key=wrong_field(current)
+        if not key and not previous:
+            self.status.set('练习映射已正确，点「核对时间与分组」。 / Mapping correct. Check clocks.')
+            return
+        self.invalidate()
+        for k,value in (previous or FIELDS).items():
+            self.fields[k].set(value)
+        if previous:
+            self.status.set('已撤销，原件未改。 / Undone. Original files unchanged.')
+            self.fields[wrong_field(previous)].focus_set()
+        else:
+            self.undo_mapping=current
+            self.buttons['repair'].configure(text='撤销修正 / Undo')
+            self.status.set('已恢复练习映射，未保存。可撤销或核对时间。 / Unsaved. Undo or check clocks.')
+            self.buttons['inspect'].focus_set()
+
+    def lesson_sheet(self):
+        project=self.project
+        def current():
+            check(self.project is project and self.config,'请先复算计划。','Resume the saved plan first.')
+            return worksheet(project,self.selection())
+        text=current()
+        win=tk.Toplevel(self.root)
+        win.title('练习总结 · 未训练 / Worksheet · No training')
+        win.transient(self.root)
+        win.geometry(f'{min(760,self.root.winfo_width())}x{min(600,self.root.winfo_height())}')
+        tools=ttk.Frame(win,padding=5)
+        tools.pack(side='bottom',fill='x')
+        note=ttk.Label(win,text='选择项目外的目录。用文本编辑器打开 TXT 打印。 / Print the TXT locally.',
+                       wraplength=max(260,self.root.winfo_width()-40))
+        note.pack(side='bottom',anchor='w',padx=8)
+        scroll=ttk.Scrollbar(win)
+        scroll.pack(side='right',fill='y')
+        body=tk.Text(win,wrap='word',font=self.result.cget('font'),padx=10,pady=6,bg='white',fg=NAVY,
+                     yscrollcommand=scroll.set,takefocus=True)
+        scroll.configure(command=body.yview)
+        body.pack(fill='both',expand=True)
+        body.insert('1.0',text)
+        body.configure(state='disabled')
+        def act(save):
+            note.configure(text='')
+            try:
+                chosen=(filedialog.askdirectory(parent=win,mustexist=True) if save else
+                        filedialog.askopenfilename(parent=win,filetypes=[('TXT','*.txt')]))
+                if not chosen:
+                    note.configure(text='已取消，未写入。 / Cancelled. No changes.')
+                    return
+                path=Path(chosen)
+                check(text==current(),'设置已变化，请重开。','Settings changed. Reopen.')
+                if save:
+                    check(not path.resolve().is_relative_to(project.path.resolve()),
+                          '请另选项目外的目录。','Choose a folder outside the project.')
+                    dest=export_text(path,text,'MotriLoom-worksheet')
+                    note.configure(text='已保存 / Saved · '+dest.name)
+                else:
+                    note.configure(text=verify_text(path,text))
+            except Problem as exc:
+                note.configure(text=str(exc))
+            except (OSError,ValueError,KeyError,TypeError):
+                note.configure(text='无法核验，请重开原项目并检查文件。 / Check files and reopen.')
+        def close():
+            win.destroy()
+            self.buttons['worksheet'].focus_set()
+        for name,fn in [('导出 TXT / Save',lambda:act(True)),('核验 TXT / Verify',lambda:act(False)),('返回 / Back',close)]:
+            b=ttk.Button(tools,text=name,command=fn)
+            b.pack(side='left',expand=True,fill='x')
+            b.bind('<Return>',lambda e,button=b:button.invoke())
+        body.bind('<Tab>',lambda e:(body.tk_focusNext().focus_set(),'break')[1])
+        win.bind('<Escape>',lambda e:close())
+        win.protocol('WM_DELETE_WINDOW',close)
+        win.grab_set()
+        body.focus_set()
+
     def inspect(self):
+        self.check_lesson()
         report = review_clocks(self.project, *self.mapping())
         def rate(profile):
             hz = profile['hz']
@@ -553,8 +739,12 @@ class Studio:
             text=warning+' · '+text
         self.status.set(text+' · 第 3 步选择输入和目标，再点「核对设置」。 / Select inputs and target, then Check settings.')
         self.tabs.select(2)
+        if self.project.synthetic and self.project.tables==[LESSON]:
+            self.status.set(text+' · 核对设置：每个托盘只进一个集合。 / Check settings. Keep each tray in one split.')
+            self.buttons['checklist'].focus_set()
 
     def selection(self):
+        self.check_lesson()
         m,aux=self.mapping()
         m['features']=[self.inputs.get(i) for i in self.inputs.curselection()]
         c={**self.base,'primary':m,'target':self.target.get(),'task':['classification','forecast'][self.task.current()],
@@ -751,10 +941,14 @@ class Studio:
         self.status.set(delivery_notice(r)+f" 训练 / 验证 / 测试  {s['train']} / {s['validation']} / {s['test']} 条序列   ·   {r['matched']} 条视觉匹配   ·   未查询 Unqueried {r['unqueried']} / {r['secondary_rows']}   ·   缺失 {r['missing']}   ·   迟到 Late {r['late']} · 未知 Unknown {r['unknown_visibility']} · 不证明实时性")
         if self.holdout_used():
             self.status.set('已保存替代草稿，原报告未改。测试集已使用，请用新的独立组另建项目。 / Draft saved. Holdout used. Start a new project with fresh groups.')
+        if self.project.synthetic and self.project.tables==[LESSON] and not self.project.meta['latest']:
+            self.status.set(f'计划已保存，未训练 · 窗口 {totals} · 下次打开 project.motriloom 复算。 / Plan saved. No training started.')
         if resume:
             self.status.set(f"复算一致 · 尚未启动 / Verified · Not started · {c['epochs']} 轮 / epochs · "
                             f"{c['budget_seconds']} s · Seed {c['seed']} · {c['model']} · CPU")
         self.tabs.select(3)
+        if is_tray(self.project) and not self.project.meta.get('latest'):
+            self.buttons['worksheet'].focus_set()
 
     def exchange(self):
         from .exchange import report,review_file
@@ -937,12 +1131,21 @@ class Studio:
         self.status.set(NOTICE+'  '+self.extension.cget('text'))
 
     def cpu(self):
+        info=inspect_host(self.root)
+        if info['low'] is not False or not info['python312']:
+            self.status.set('未安装，稍后重查 / Installation deferred · '+advice(info))
+            return
         check(not site().exists(),'当前版本已有 CPU 扩展。','This version has its own CPU extension.')
         folder=pick_folder('已核验的本地 CPU wheel 文件夹 / Verified offline wheels')
         if folder:self.spawn('cpu',folder)
 
     def train(self):
-        check(site().is_dir(),CPU_NOTE,'No model has been trained.')
+        info=inspect_host(self.root)
+        if self.check_only or info['cpu']!='unverified' or info['low'] is not False or not info['python312']:
+            self.refresh()
+            self.status.set('尚未启动 / Not started · '+advice(info) if self.check_only else
+                            '已更新检测。确认后再点训练。 / Rechecked. Choose Train separately to start.')
+            return
         check(self.config and self.project,'请先确认任务并预览划分。','Review the task first.')
         check_current(self.project)
         if not self.run:

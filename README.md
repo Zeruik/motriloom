@@ -1,8 +1,20 @@
 ![MotriLoom](motriloom.svg)
 
-[下载 Starter / Get Starter](https://github.com/Zeruik/motriloom/releases/download/v0.1.13/MotriLoom-Starter-0.1.13.zip) · 解压打开 START.html。卸载请用同版外层 Setup。 / Extract and open START.html. Keep this kit to remove its own copies.
+[下载 Starter / Get Starter](https://github.com/Zeruik/motriloom/releases/download/v0.1.14/MotriLoom-Starter-0.1.14.zip) · 解压打开 START.html。卸载请用同版外层 Setup。 / Extract and open START.html. Keep this kit to remove its own copies.
 
-## 0.1.13 · 合成小车与计划恢复 / Cart review and saved plans
+## 0.1.14 · 托盘练习 / First lesson
+
+需要已有受维护的 Python 3.12、Tk，Windows 另需 Python 启动器。先用 Check 检查 Starter，再用 Setup 安装独立副本。保留旧版，项目放在程序外。无需训练组件。若缺少依赖，请维护者查看 Prepare.html 或 Core 的 CPU-LINKS.md。请勿自行安装来源不明的运行库。
+
+首次使用向导 → 托盘练习 → 核对时间与分组 → 核对设置 → 确认并预览 → 练习总结 → 导出 TXT。时间单位选 ms，托盘选 subject。映射选错可修正和撤销。1 个空电压值因窗口重叠影响 2 个训练位置。保存的是计划，没有模型分数。重开项目后选复算计划，再核验 TXT。打印用文本编辑器，请保留原件。
+
+Use maintained Python 3.12 with Tk and the Windows launcher where applicable. Keep each kit for removal. Install side by side and store projects elsewhere. Choose Get started → New lesson. Check clocks, settings and split, then open Worksheet. No training needed. Save TXT and reopen the same project to resume the plan and verify the text. Use Tab and Space for buttons. Escape closes the guide or worksheet.
+
+Windows 自动 Tk 与 Debian CLI 已测。Linux GUI、人工双击安装、屏幕阅读器、实体打印和本版完整训练未验证。 / Tested with automated Windows Tk and Debian CLI. Linux GUI, manual installation, screen readers, physical printing and full training remain unverified.
+
+[托盘练习指南 / Tray worksheet](MotriLoom-Core/FIRST-LESSON.md)
+
+## 合成小车与计划恢复 / Cart review and saved plans
 
 本地源码预览。先准备受维护的 Python 3.12 和 Tk，Windows 还需要 Python 启动器。安装到新目录，项目另存。无需 PyTorch。打开「交换包」→「小车」，看 2/6。另存决策清单，退出重开，选「小车」→「复算清单」。选「过期」应为 0/6，不能通过小车清单。固定摘要和说明见 Core 内 lessons/README.md。
 
@@ -66,7 +78,7 @@ Python 3.12.10 是 PSF 最后提供二进制安装器的 3.12 版本。之后的
 
 PSF stopped 3.12 binary installers after 3.12.10. Later security releases are source-only. Ask a maintainer to validate a supported local 3.12 environment with Tk and the Windows launcher where applicable. No runtime is bundled. Training wheels are optional.
 
-# MotriLoom Core · 融训 0.1.13
+# MotriLoom Core · 融训 0.1.14
 
 **MIT 源码预览 · MIT source preview**
 
@@ -76,7 +88,7 @@ Review units, labels and usable windows before training. Save a checklist and co
 
 ## 第一课 · Start here
 
-[固定版本 ZIP](https://github.com/Zeruik/motriloom/archive/refs/tags/v0.1.13.zip) · [tar.gz](https://github.com/Zeruik/motriloom/archive/refs/tags/v0.1.13.tar.gz) · [中文教师指南](MotriLoom-Core/FIRST-LESSON.md) · [Bilingual guide](MotriLoom-Core/README.md)
+[固定版本 ZIP](https://github.com/Zeruik/motriloom/archive/refs/tags/v0.1.14.zip) · [tar.gz](https://github.com/Zeruik/motriloom/archive/refs/tags/v0.1.14.tar.gz) · [中文教师指南](MotriLoom-Core/FIRST-LESSON.md) · [Bilingual guide](MotriLoom-Core/README.md)
 
 1. 完整解压，打开 MotriLoom-Core 里的 First-Lesson.html。离线阅读无需 Python。运行应用需要本机已有 CPython 3.12 和 Tk。Windows 还需 Python 启动器。
    Extract the entire archive. Open First-Lesson.html in a browser for offline instructions. The application requires local CPython 3.12 and Tk, plus the Python launcher on Windows.
