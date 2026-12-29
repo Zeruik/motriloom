@@ -92,8 +92,19 @@ def main():
         from motriloom.cli import main as worker
         return worker()
     elif args in ([],['setup']):
-        from motriloom.core_ui import desktop
-        return desktop(bool(args))
+        try:
+            import tkinter as tk
+            from motriloom.core_ui import desktop
+        except ImportError as exc:
+            if exc.name not in ('tkinter','_tkinter'):
+                raise
+            print('缺少 Tk。请维护者检查 Python 3.12 的 Tk 组件。 / Ask your maintainer to check Python 3.12 and Tk.',file=sys.stderr)
+            return 2
+        try:
+            return desktop(bool(args))
+        except tk.TclError:
+            print('无法使用图形界面。请在本地图形桌面重开并检查 Tk。 / Open in a local graphical session and check Tk.',file=sys.stderr)
+            return 2
     else:
         raise SystemExit('Unknown operation')
 

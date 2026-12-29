@@ -149,6 +149,9 @@ def _verified(path, profile, pin):
 
 
 def conversion(path, profile, pin):
+    if profile == 'kinet':
+        from .kinet_exchange import audit
+        return encoded(audit(path,pin))
     doc,(counts,_,rows) = _verified(path,profile,pin)
     return encoded(dict(schema='motriloom.decision-review/1',synthetic=True,
                         scope='review-only',source_schema=SCHEMA,source_sha256=pin,
@@ -178,6 +181,9 @@ def review_file(path,profile,pin,target,*,create=False):
 
 
 def report(path, profile, pin):
+    if profile == 'kinet':
+        from .kinet_exchange import audit, render
+        return render(audit(path,pin))
     doc,(counts,details,_) = _verified(path,profile,pin)
     lines = ['融训 v1 · 合成候选对核验 / Synthetic proposals · '+profile,
              '只核验指定配对，不搜索替代帧，不训练。留出仅列总数。摘要不证明发送者身份。',

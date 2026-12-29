@@ -100,9 +100,9 @@ class Studio:
             self.buttons[key].pack(side='left',fill='x',expand=True)
         extra=ttk.Frame(p)
         extra.pack(fill='x')
-        button(extra,'handoff','Kinet 交付核验 / Replay',self.handoff)
+        button(extra,'handoff','Kinet 0.8 / Replay',self.handoff)
         button(extra,'optional','可选组件 / Components',self.components)
-        button(extra,'exchange','交换包 / Exchange',self.exchange)
+        button(extra,'exchange','交换包 / Exchange · Kinet 0.10',self.exchange)
         for key in ('handoff','exchange','optional'):
             self.buttons[key].pack(side='left',fill='x',expand=True)
         p=pages[1]
@@ -132,6 +132,8 @@ class Studio:
         self.clock_actions=ttk.Frame(p)
         self.clock_actions.pack(fill='x')
         button(self.clock_actions,'reuse','复用映射 / Reuse fields',self.reuse)
+        button(self.clock_actions,'restore','复算计划 / Resume plan',lambda:self.explain(resume=True))
+        self.buttons['restore'].pack_forget()
         button(self.clock_actions,'inspect','核对时间与分组 / Check clocks',self.inspect,True)
         for key in ('reuse','inspect'):
             self.buttons[key].pack(side='left',fill='x',expand=True)
@@ -235,8 +237,15 @@ class Studio:
         self.extension.configure(text='CPU 扩展已安装 / CPU extension installed' if ready else CPU_NOTE)
         active=self.proc is not None
         training=active and self.op=='train'
+        can_restore=bool(self.project and self.project.meta.get('config')
+                         and not self.project.meta.get('latest') and not self.holdout_used())
+        visible,hidden=('restore','reuse') if can_restore else ('reuse','restore')
+        self.buttons[hidden].pack_forget()
+        if not self.buttons[visible].winfo_manager():
+            self.buttons[visible].pack(before=self.buttons['inspect'],side='left',fill='x',expand=True)
         for key,b in self.buttons.items():
             state=(training if key in ('pause','stop') else not active)
+            if key=='restore' and not can_restore:state=False
             if key=='reuse' and (not self.project or self.project.synthetic or self.project.meta.get('config')):state=False
             if key=='train' and (not self.config or self.holdout_used()):state=False
             b.configure(state='normal' if state else 'disabled')
@@ -458,6 +467,8 @@ class Studio:
             if has_draft(p):
                 self.status.set(self.status.get()+' · 可在导入页检查草稿 / Check draft in Import')
 
+        if not p.meta['latest'] and p.meta.get('config') and not self.holdout_used():
+            self.status.set('上次已保存设置。点「复算计划」核对后继续，或检查时间再修改。 / Resume plan or edit after checking clocks.')
         if draft and self.holdout_used():
             self.status.set('预览草稿 · 测试集已使用。请用新独立组另建项目。 / Draft only. Holdout used. Use fresh groups.')
         if not p.meta.get('latest') or draft:
@@ -601,15 +612,21 @@ class Studio:
         area.configure(state='disabled')
         win.grab_set()
 
-    def explain(self):
+    def explain(self,resume=False):
+        from .core_local import resume_preview
         project=self.project
+        if resume:
+            self.invalidate()
         c=self.selection()
-        check_current(project)
-        _,r=inspect_project(project,c)
+        if resume:
+            r=resume_preview(project,c)
+        else:
+            check_current(project)
+            _,r=inspect_project(project,c)
         text=checklist(project,c,r)
         issues=r['window_review']['issues']
         win=tk.Toplevel(self.root)
-        win.title('训练前核对 / Check settings')
+        win.title('复算已存计划 / Resume plan' if resume else '训练前核对 / Check settings')
         win.transient(self.root)
         win.geometry(f'{min(750,self.root.winfo_width())}x{min(580,self.root.winfo_height())}')
         tools=ttk.Frame(win,padding=8)
@@ -628,7 +645,10 @@ class Studio:
             folder=filedialog.askdirectory(parent=win,title='保存在本机 / Save locally',mustexist=True)
             if folder:
                 try:
-                    check_current(project)
+                    if resume:
+                        resume_preview(project,c)
+                    else:
+                        check_current(project)
                     check(not Path(folder).resolve().is_relative_to(project.raw.resolve()),
                           '请把清单保存在原件目录之外。','Save outside the raw folder.')
                     saved=export_text(Path(folder),text)
@@ -641,13 +661,13 @@ class Studio:
             check(self.project is project and self.selection()==c,
                   '选择已变化，请重新核对。','Selection changed. Check again.')
             self.confirm.set(True)
-            self.review(r.get('replay'))
+            self.review(r.get('replay'),resume=resume)
         def finish():
             win.destroy()
             self.guard(accept)
         ttk.Button(tools,text='返回修改 / Back',command=win.destroy).pack(side='left')
         ttk.Button(tools,text='保存清单 / Save TXT',command=export).pack(side='left',padx=4)
-        ttk.Button(tools,text='确认并预览 / Confirm',command=finish,style='Accent.TButton',
+        ttk.Button(tools,text='继续到训练页 / Continue' if resume else '确认并预览 / Confirm',command=finish,style='Accent.TButton',
                    state='disabled' if issues else 'normal').pack(side='right')
         win.update_idletasks()
         self.status.set(WINDOW_HINTS[issues[0]] if issues else trace_notice(r) or
@@ -655,7 +675,7 @@ class Studio:
         win.grab_set()
         area.focus_set()
 
-    def review(self,expected_replay=None):
+    def review(self,expected_replay=None,*,resume=False):
         check(self.confirm.get(),'请核对并勾选确认。','Confirm the field mapping.')
         try:
             c=self.selection()
@@ -689,7 +709,12 @@ class Studio:
                     self.invalidate()
                     self.status.set('已保留原草稿。 / Existing draft kept.')
                     return
-            r=save_review(self.project,c,expected_replay)
+            if resume:
+                from .core_local import resume_preview
+                r=resume_preview(self.project,c)
+                check(expected_replay==r.get('replay'),'处理结果已变。','Preprocessing changed.')
+            else:
+                r=save_review(self.project,c,expected_replay)
         except Exception:
             self.invalidate()
             raise
@@ -726,17 +751,20 @@ class Studio:
         self.status.set(delivery_notice(r)+f" 训练 / 验证 / 测试  {s['train']} / {s['validation']} / {s['test']} 条序列   ·   {r['matched']} 条视觉匹配   ·   未查询 Unqueried {r['unqueried']} / {r['secondary_rows']}   ·   缺失 {r['missing']}   ·   迟到 Late {r['late']} · 未知 Unknown {r['unknown_visibility']} · 不证明实时性")
         if self.holdout_used():
             self.status.set('已保存替代草稿，原报告未改。测试集已使用，请用新的独立组另建项目。 / Draft saved. Holdout used. Start a new project with fresh groups.')
+        if resume:
+            self.status.set(f"复算一致 · 尚未启动 / Verified · Not started · {c['epochs']} 轮 / epochs · "
+                            f"{c['budget_seconds']} s · Seed {c['seed']} · {c['model']} · CPU")
         self.tabs.select(3)
 
     def exchange(self):
         from .exchange import report,review_file
         win=tk.Toplevel(self.root)
-        win.title('融训 · 合成交换包 v1 / Synthetic exchange')
+        win.title('融训 · 只读交换 / Review · MotriLoom v1 + Kinet 0.10')
         win.geometry(f'{min(840,win.winfo_screenwidth()-48)}x{min(580,win.winfo_screenheight()-90)}')
-        ttk.Label(win,text='1  粘贴从可信来源另行取得的 SHA-256 / Paste an independent trusted SHA-256').pack(anchor='w')
+        ttk.Label(win,text='外部文件请粘贴独立摘要 / External files require a trusted SHA-256').pack(anchor='w')
         pin=ttk.Entry(win)
         pin.pack(fill='x',padx=8,pady=4)
-        ttk.Label(win,text='2  按实际类型选包 / Choose the declared profile (.mlpair)').pack(anchor='w')
+        ttk.Label(win,text='外部选 .mlpair 或 manifest.json（同目录放 decisions.csv） / External source').pack(anchor='w')
         bar=ttk.Frame(win)
         bar.pack(fill='x')
         scroll=ttk.Scrollbar(win)
@@ -760,14 +788,22 @@ class Studio:
                 button.configure(state='disabled')
             show('')
 
-        def choose(profile):
+        def choose(profile, lesson=None):
             nonlocal selected
             reset_selection()
-            path=filedialog.askopenfilename(parent=win,title='选择合成交换包 / Select synthetic package',
-                                            filetypes=[('MotriLoom v1','*.mlpair')])
+            if lesson is not None:
+                from .kinet_exchange import LESSON_PINS
+                path=ROOT/'lessons'/lesson/'manifest.json'
+                expected=LESSON_PINS[lesson]
+            elif profile == 'kinet':
+                path=filedialog.askopenfilename(parent=win,title='Kinet 0.10 · manifest.json',
+                                                filetypes=[('Kinet','manifest.json')])
+            else:
+                path=filedialog.askopenfilename(parent=win,title='选择合成交换包 / Select synthetic package',
+                                                filetypes=[('MotriLoom v1','*.mlpair')])
             if path:
                 try:
-                    source=(Path(path),profile,pin.get().strip())
+                    source=(Path(path),profile,expected if lesson else pin.get().strip())
                     show(report(*source))
                     selected=source
                     for button in actions:
@@ -799,6 +835,15 @@ class Studio:
                     show('练习包创建失败，请检查路径和版本。 / Check folder and version.')
 
         ttk.Button(bar,text='生成练习 / Examples',command=examples).pack(side='left',expand=True,fill='x')
+
+        ttk.Button(bar,text='Kinet 0.10',command=lambda:choose('kinet')).pack(side='left',expand=True,fill='x')
+
+        practice=tk.Frame(win)
+        practice.pack(before=win.winfo_children()[0],fill='x',padx=6,pady=3)
+        ttk.Label(practice,text='免粘贴 · 内置合成 / Built-in').pack(side='left')
+        for name,label in [('cart','小车 / Cart'),('expired','过期 / Expired')]:
+            ttk.Button(practice,text=label,command=lambda k=name:choose('kinet',k)).pack(
+                side='left',expand=True,fill='x')
 
         def audit(create):
             source=selected

@@ -1,6 +1,18 @@
 ![MotriLoom](motriloom.svg)
 
-[下载 Starter / Get Starter](https://github.com/Zeruik/motriloom/releases/download/v0.1.12/MotriLoom-Starter-0.1.12.zip) · 解压打开 START.html。卸载请用同版外层 Setup。 / Extract and open START.html. Keep this kit to remove its own copies.
+[下载 Starter / Get Starter](https://github.com/Zeruik/motriloom/releases/download/v0.1.13/MotriLoom-Starter-0.1.13.zip) · 解压打开 START.html。卸载请用同版外层 Setup。 / Extract and open START.html. Keep this kit to remove its own copies.
+
+## 0.1.13 · 合成小车与计划恢复 / Cart review and saved plans
+
+本地源码预览。先准备受维护的 Python 3.12 和 Tk，Windows 还需要 Python 启动器。安装到新目录，项目另存。无需 PyTorch。打开「交换包」→「小车」，看 2/6。另存决策清单，退出重开，选「小车」→「复算清单」。选「过期」应为 0/6，不能通过小车清单。固定摘要和说明见 Core 内 lessons/README.md。
+
+外部包须另行取得可信清单摘要。仅核对 Kinet 0.10.0 的 manifest.json 与 decisions.csv，限定 world_xy 平面加速度和视觉坐标。没有标签，不用于训练，不读取原始库。普通已确认且未执行的项目在第 2 步选「复算计划」，重新核验原件和设置后继续。旧草稿仍走单独入口。
+
+Source preview. Supply maintained Python 3.12 and Tk plus the Windows launcher on Windows. Open Exchange → Cart, save a review outside the installation, restart and verify it against Cart. Expect 2/6 and zero for Expired. Use a separate trusted digest for external Kinet 0.10.0 research decisions. Only world_xy acceleration and visual coordinates are supported. No raw archives or training from decisions. Resume plan in step 2 rechecks a separate confirmed, unstarted project.
+
+范围为 Windows 自动 Tk 与 Debian CLI。Linux GUI、Windows 人工双击及本版完整桌面训练未验。 / Windows automated Tk and Debian CLI only. Linux GUI, manual Windows double-click and full desktop training remain unverified.
+
+[小车练习 / Offline lesson](MotriLoom-Core/lessons/README.md) · [重建 / Rebuild](Starter/README.md)
 
 ## 先核对，再复算 / Review and verify
 
@@ -8,7 +20,7 @@
 
 第一步选「交换包」→「生成练习」。选择空文件夹，复制温湿度摘要到上方，点温湿度并打开 climate.mlpair。train 有 1/4 对通过。点「另存决策清单」保存到新文件。重开交换包，用原摘要选回原包，再点「复算清单」。分拣 sorting.mlpair 应为 0/3，先查证据迟到和采集区间差。请看安装目录的 EXCHANGE.md。
 
-留出只列总数。交换包只读，不训练。Kinet 入口限固定 0.8.0 合成双表及原版 SDK ZIP 摘要检查，不含 SDK，不支持原生研究档案。普通表跨批次复用时，在第 2 步选已确认的参照项目，核对单位、可用时间和采样跨度。只复用字段，重新确认划分与预算。原权重和结果不继承。
+留出只列总数。交换包只读，不训练。单独的 Kinet 0.8 Replay 入口限固定 0.8.0 合成双表及原版 SDK ZIP 摘要检查，不含 SDK，不支持原生研究档案。普通表跨批次复用时，在第 2 步选已确认的参照项目，核对单位、可用时间和采样跨度。只复用字段，重新确认划分与预算。原权重和结果不继承。
 
 Use a maintained local Python 3.12 with Tk and the Windows launcher where applicable. Use the outer Setup for a separate copy. Keep projects outside it and retain each kit for removal. To roll back, reopen the earlier copy. No PyTorch needed for this exercise.
 
@@ -54,7 +66,7 @@ Python 3.12.10 是 PSF 最后提供二进制安装器的 3.12 版本。之后的
 
 PSF stopped 3.12 binary installers after 3.12.10. Later security releases are source-only. Ask a maintainer to validate a supported local 3.12 environment with Tk and the Windows launcher where applicable. No runtime is bundled. Training wheels are optional.
 
-# MotriLoom Core · 融训 0.1.12
+# MotriLoom Core · 融训 0.1.13
 
 **MIT 源码预览 · MIT source preview**
 
@@ -64,7 +76,7 @@ Review units, labels and usable windows before training. Save a checklist and co
 
 ## 第一课 · Start here
 
-[固定版本 ZIP](https://github.com/Zeruik/motriloom/archive/refs/tags/v0.1.12.zip) · [tar.gz](https://github.com/Zeruik/motriloom/archive/refs/tags/v0.1.12.tar.gz) · [中文教师指南](MotriLoom-Core/FIRST-LESSON.md) · [Bilingual guide](MotriLoom-Core/README.md)
+[固定版本 ZIP](https://github.com/Zeruik/motriloom/archive/refs/tags/v0.1.13.zip) · [tar.gz](https://github.com/Zeruik/motriloom/archive/refs/tags/v0.1.13.tar.gz) · [中文教师指南](MotriLoom-Core/FIRST-LESSON.md) · [Bilingual guide](MotriLoom-Core/README.md)
 
 1. 完整解压，打开 MotriLoom-Core 里的 First-Lesson.html。离线阅读无需 Python。运行应用需要本机已有 CPython 3.12 和 Tk。Windows 还需 Python 启动器。
    Extract the entire archive. Open First-Lesson.html in a browser for offline instructions. The application requires local CPython 3.12 and Tk, plus the Python launcher on Windows.

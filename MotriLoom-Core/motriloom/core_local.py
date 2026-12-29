@@ -251,6 +251,21 @@ def _check_preview(project,c,saved):
     return fresh
 
 
+def resume_preview(project, selection):
+    """Validate a saved pre-run lesson without rewriting its receipt or creating a run."""
+    check_current(project)
+    saved=project.meta.get('config')
+    check(saved and saved.get('confirmed') is True and not project.meta.get('latest')
+          and project.dataset_id not in project.meta['holdouts'],
+          '请选择已确认且尚未运行的计划。','Choose a confirmed plan without an existing run.')
+    check(identity(selection)==identity(saved),
+          '当前选择与已存计划不同。重开项目恢复原设置，或在第 3 步审核修改。',
+          'Settings differ. Reopen for saved settings or review changes in step 3.')
+    path=local_file(project.path,'split-review.json')
+    check(path.is_file(),'缺少划分记录，请重新核对。','Missing split review. Review settings again.')
+    return _check_preview(project,saved,read_json(path))
+
+
 def replay_saved(project):
     """Rebuild eligible windows without NumPy or training. Never approve a new plan."""
     check_current(project)

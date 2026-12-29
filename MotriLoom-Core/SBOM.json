@@ -6,7 +6,7 @@
     "component": {
       "type": "application",
       "name": "MotriLoom Core",
-      "version": "0.1.12",
+      "version": "0.1.13",
       "licenses": [
         {
           "license": {
@@ -21,6 +21,18 @@
       "type": "data",
       "name": "Kinet synthetic handoff receipt constants",
       "version": "bad1c3c164d6a89bf661922357091389c1ca4be2",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "data",
+      "name": "Kinet synthetic cart and expired decision examples",
+      "version": "0.10.0",
       "licenses": [
         {
           "license": {

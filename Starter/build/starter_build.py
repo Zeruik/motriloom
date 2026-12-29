@@ -1,4 +1,4 @@
-"""Build an offline companion for the fixed, audited v0.1.12 source tree."""
+"""Build an offline companion for the fixed, audited v0.1.13 source tree."""
 from pathlib import Path
 import hashlib
 import io
@@ -23,8 +23,8 @@ def pack(entries):
 
 def build(root):
     sums=(root/'SHA256SUMS').read_bytes()
-    if sha(sums)!='ccb825fc2107b4312be28bfb1a722160127f7689a1f17a71d1be6d6a7c7a5c8b':
-        raise ValueError('Expected public v0.1.12')
+    if sha(sums)!='5fff0ef9a1562b225409589dd599c35222ed7312ec1f75549e09daa0b35bab4e':
+        raise ValueError('Expected public v0.1.13')
     core={}
     for line in sums.decode().splitlines():
         h,n=line.split('  ',1)
@@ -33,7 +33,7 @@ def build(root):
             raise ValueError(n)
         if n.startswith('MotriLoom-Core/'):
             core[n.split('/',1)[1]]=b
-    if len(core)!=48:
+    if len(core)!=55:
         raise ValueError('Incomplete Core')
     sbom=json.loads(core['SBOM.json'])
     sbom['metadata']['component']['name']='MotriLoom Starter for Core'
