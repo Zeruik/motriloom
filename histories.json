@@ -1,0 +1,843 @@
+{
+  "at": {
+    "domain": {
+      "clock_id": "sim-light",
+      "epoch": 1,
+      "mapping": {
+        "end_tick": 20000000,
+        "known_ns": 115000000,
+        "lower_ns": 100000000,
+        "max_drift_ppm": 0,
+        "origin_tick": 0,
+        "upper_ns": 100000001,
+        "withdrawn_ns": null
+      },
+      "receipts": [
+        {
+          "confirmed_ns": 110000000,
+          "processed": 6000000,
+          "ready": 9000000,
+          "received": 3000000,
+          "seq": 0
+        },
+        {
+          "confirmed_ns": 115000000,
+          "processed": 6000000,
+          "ready": 14999999,
+          "received": 3000000,
+          "seq": 1
+        },
+        {
+          "confirmed_ns": 115000001,
+          "processed": 6000000,
+          "ready": 13999999,
+          "received": 3000000,
+          "seq": 2
+        },
+        {
+          "confirmed_ns": 115000001,
+          "processed": 6000000,
+          "ready": 15000000,
+          "received": 3000000,
+          "seq": 3
+        },
+        {
+          "confirmed_ns": null,
+          "processed": 6000000,
+          "ready": 9000000,
+          "received": 3000000,
+          "seq": 4
+        }
+      ],
+      "tick_unit": "ns"
+    },
+    "header": {
+      "at_ns": 115000000,
+      "clock": "sim-ns",
+      "end_ms": 90,
+      "group": "table-e",
+      "reader": "desk-b",
+      "session": "lamp",
+      "source": "light",
+      "start_ms": 80,
+      "unit": "lx"
+    },
+    "records": [
+      {
+        "capture": 80,
+        "seq": 0,
+        "value": 420,
+        "visible": 81
+      },
+      {
+        "capture": 81,
+        "seq": 1,
+        "value": 421,
+        "visible": 82
+      },
+      {
+        "capture": 82,
+        "seq": 2,
+        "value": 422,
+        "visible": 83
+      },
+      {
+        "capture": 83,
+        "seq": 3,
+        "value": 423,
+        "visible": 84
+      },
+      {
+        "capture": 84,
+        "seq": 4,
+        "value": 424,
+        "visible": 85
+      },
+      {
+        "capture": 85,
+        "seq": 5,
+        "value": 425,
+        "visible": 86
+      },
+      {
+        "capture": 86,
+        "seq": 6,
+        "value": 426,
+        "visible": null
+      },
+      {
+        "capture": 87,
+        "seq": 7,
+        "value": null,
+        "visible": 88
+      },
+      {
+        "capture": 88,
+        "seq": 8,
+        "value": 428,
+        "visible": 116
+      }
+    ]
+  },
+  "future": {
+    "domain": {
+      "clock_id": "sim-light",
+      "epoch": 1,
+      "mapping": {
+        "end_tick": 20000000,
+        "known_ns": 115000000,
+        "lower_ns": 100000000,
+        "max_drift_ppm": 0,
+        "origin_tick": 0,
+        "upper_ns": 100000001,
+        "withdrawn_ns": null
+      },
+      "receipts": [
+        {
+          "confirmed_ns": 110000000,
+          "processed": 6000000,
+          "ready": 9000000,
+          "received": 3000000,
+          "seq": 0
+        },
+        {
+          "confirmed_ns": 115000000,
+          "processed": 6000000,
+          "ready": 14999999,
+          "received": 3000000,
+          "seq": 1
+        },
+        {
+          "confirmed_ns": 115000001,
+          "processed": 6000000,
+          "ready": 13999999,
+          "received": 3000000,
+          "seq": 2
+        },
+        {
+          "confirmed_ns": 115000001,
+          "processed": 6000000,
+          "ready": 15000000,
+          "received": 3000000,
+          "seq": 3
+        },
+        {
+          "confirmed_ns": null,
+          "processed": 6000000,
+          "ready": 9000000,
+          "received": 3000000,
+          "seq": 4
+        }
+      ],
+      "tick_unit": "ns"
+    },
+    "header": {
+      "at_ns": 115000000,
+      "clock": "sim-ns",
+      "end_ms": 90,
+      "group": "table-e",
+      "reader": "desk-b",
+      "session": "lamp",
+      "source": "light",
+      "start_ms": 80,
+      "unit": "lx"
+    },
+    "records": [
+      {
+        "capture": 80,
+        "seq": 0,
+        "value": 420,
+        "visible": 81
+      },
+      {
+        "capture": 81,
+        "seq": 1,
+        "value": 421,
+        "visible": 82
+      },
+      {
+        "capture": 82,
+        "seq": 2,
+        "value": 422,
+        "visible": 83
+      },
+      {
+        "capture": 83,
+        "seq": 3,
+        "value": 423,
+        "visible": 84
+      },
+      {
+        "capture": 84,
+        "seq": 4,
+        "value": 424,
+        "visible": 85
+      },
+      {
+        "capture": 85,
+        "seq": 5,
+        "value": 425,
+        "visible": 86
+      },
+      {
+        "capture": 86,
+        "seq": 6,
+        "value": 426,
+        "visible": null
+      },
+      {
+        "capture": 87,
+        "seq": 7,
+        "value": null,
+        "visible": 88
+      },
+      {
+        "capture": 88,
+        "seq": 8,
+        "value": 928,
+        "visible": 116
+      }
+    ]
+  },
+  "late": {
+    "domain": {
+      "clock_id": "sim-light",
+      "epoch": 1,
+      "mapping": {
+        "end_tick": 20000000,
+        "known_ns": 115000001,
+        "lower_ns": 100000000,
+        "max_drift_ppm": 0,
+        "origin_tick": 0,
+        "upper_ns": 100000001,
+        "withdrawn_ns": null
+      },
+      "receipts": [
+        {
+          "confirmed_ns": 110000000,
+          "processed": 6000000,
+          "ready": 9000000,
+          "received": 3000000,
+          "seq": 0
+        },
+        {
+          "confirmed_ns": 115000000,
+          "processed": 6000000,
+          "ready": 14999999,
+          "received": 3000000,
+          "seq": 1
+        },
+        {
+          "confirmed_ns": 115000001,
+          "processed": 6000000,
+          "ready": 13999999,
+          "received": 3000000,
+          "seq": 2
+        },
+        {
+          "confirmed_ns": 115000001,
+          "processed": 6000000,
+          "ready": 15000000,
+          "received": 3000000,
+          "seq": 3
+        },
+        {
+          "confirmed_ns": null,
+          "processed": 6000000,
+          "ready": 9000000,
+          "received": 3000000,
+          "seq": 4
+        }
+      ],
+      "tick_unit": "ns"
+    },
+    "header": {
+      "at_ns": 115000000,
+      "clock": "sim-ns",
+      "end_ms": 90,
+      "group": "table-e",
+      "reader": "desk-b",
+      "session": "lamp",
+      "source": "light",
+      "start_ms": 80,
+      "unit": "lx"
+    },
+    "records": [
+      {
+        "capture": 80,
+        "seq": 0,
+        "value": 420,
+        "visible": 81
+      },
+      {
+        "capture": 81,
+        "seq": 1,
+        "value": 421,
+        "visible": 82
+      },
+      {
+        "capture": 82,
+        "seq": 2,
+        "value": 422,
+        "visible": 83
+      },
+      {
+        "capture": 83,
+        "seq": 3,
+        "value": 423,
+        "visible": 84
+      },
+      {
+        "capture": 84,
+        "seq": 4,
+        "value": 424,
+        "visible": 85
+      },
+      {
+        "capture": 85,
+        "seq": 5,
+        "value": 425,
+        "visible": 86
+      },
+      {
+        "capture": 86,
+        "seq": 6,
+        "value": 426,
+        "visible": null
+      },
+      {
+        "capture": 87,
+        "seq": 7,
+        "value": null,
+        "visible": 88
+      },
+      {
+        "capture": 88,
+        "seq": 8,
+        "value": 428,
+        "visible": 116
+      }
+    ]
+  },
+  "later-stamp": {
+    "domain": {
+      "clock_id": "sim-light",
+      "epoch": 1,
+      "mapping": {
+        "end_tick": 20000000,
+        "known_ns": 115000000,
+        "lower_ns": 100000000,
+        "max_drift_ppm": 0,
+        "origin_tick": 0,
+        "upper_ns": 100000001,
+        "withdrawn_ns": null
+      },
+      "receipts": [
+        {
+          "confirmed_ns": 110000000,
+          "processed": 6000000,
+          "ready": 9000000,
+          "received": 3000000,
+          "seq": 0
+        },
+        {
+          "confirmed_ns": 115000000,
+          "processed": 6000000,
+          "ready": 14999999,
+          "received": 3000000,
+          "seq": 1
+        },
+        {
+          "confirmed_ns": 115000001,
+          "processed": 6000000,
+          "ready": 13999999,
+          "received": 3000000,
+          "seq": 2
+        },
+        {
+          "confirmed_ns": 115000001,
+          "processed": 6000000,
+          "ready": 15000000,
+          "received": 3000000,
+          "seq": 3
+        },
+        {
+          "confirmed_ns": null,
+          "processed": 6000000,
+          "ready": 9000000,
+          "received": 3000000,
+          "seq": 4
+        },
+        {
+          "confirmed_ns": 120000000,
+          "processed": 18000000,
+          "ready": 19000000,
+          "received": 17000000,
+          "seq": 8
+        }
+      ],
+      "tick_unit": "ns"
+    },
+    "header": {
+      "at_ns": 115000000,
+      "clock": "sim-ns",
+      "end_ms": 90,
+      "group": "table-e",
+      "reader": "desk-b",
+      "session": "lamp",
+      "source": "light",
+      "start_ms": 80,
+      "unit": "lx"
+    },
+    "records": [
+      {
+        "capture": 80,
+        "seq": 0,
+        "value": 420,
+        "visible": 81
+      },
+      {
+        "capture": 81,
+        "seq": 1,
+        "value": 421,
+        "visible": 82
+      },
+      {
+        "capture": 82,
+        "seq": 2,
+        "value": 422,
+        "visible": 83
+      },
+      {
+        "capture": 83,
+        "seq": 3,
+        "value": 423,
+        "visible": 84
+      },
+      {
+        "capture": 84,
+        "seq": 4,
+        "value": 424,
+        "visible": 85
+      },
+      {
+        "capture": 85,
+        "seq": 5,
+        "value": 425,
+        "visible": 86
+      },
+      {
+        "capture": 86,
+        "seq": 6,
+        "value": 426,
+        "visible": null
+      },
+      {
+        "capture": 87,
+        "seq": 7,
+        "value": null,
+        "visible": 88
+      },
+      {
+        "capture": 88,
+        "seq": 8,
+        "value": 428,
+        "visible": 116
+      }
+    ]
+  },
+  "original-before": {
+    "domain": {
+      "clock_id": "table-mass",
+      "epoch": 3,
+      "mapping": {
+        "end_tick": 21000,
+        "known_ns": 120000000,
+        "lower_ns": 99999980,
+        "max_drift_ppm": 1,
+        "origin_tick": 0,
+        "upper_ns": 99999980,
+        "withdrawn_ns": null
+      },
+      "receipts": [
+        {
+          "confirmed_ns": 120000000,
+          "processed": 12000,
+          "ready": 20000,
+          "received": 4000,
+          "seq": 2
+        }
+      ],
+      "tick_unit": "us"
+    },
+    "header": {
+      "at_ns": 119999999,
+      "clock": "sim-ns",
+      "end_ms": 104,
+      "group": "table-d",
+      "reader": "desk-a",
+      "session": "switch",
+      "source": "mass",
+      "start_ms": 100,
+      "unit": "g"
+    },
+    "records": [
+      {
+        "capture": 102,
+        "seq": 2,
+        "value": 600,
+        "visible": 103
+      }
+    ]
+  },
+  "pending": {
+    "domain": {
+      "clock_id": "sim-light",
+      "epoch": 1,
+      "mapping": {
+        "end_tick": 20000000,
+        "known_ns": 115000000,
+        "lower_ns": 100000000,
+        "max_drift_ppm": 0,
+        "origin_tick": 0,
+        "upper_ns": 100000001,
+        "withdrawn_ns": 115000001
+      },
+      "receipts": [
+        {
+          "confirmed_ns": 110000000,
+          "processed": 6000000,
+          "ready": 9000000,
+          "received": 3000000,
+          "seq": 0
+        },
+        {
+          "confirmed_ns": 115000000,
+          "processed": 6000000,
+          "ready": 14999999,
+          "received": 3000000,
+          "seq": 1
+        },
+        {
+          "confirmed_ns": 115000001,
+          "processed": 6000000,
+          "ready": 13999999,
+          "received": 3000000,
+          "seq": 2
+        },
+        {
+          "confirmed_ns": 115000001,
+          "processed": 6000000,
+          "ready": 15000000,
+          "received": 3000000,
+          "seq": 3
+        },
+        {
+          "confirmed_ns": null,
+          "processed": 6000000,
+          "ready": 9000000,
+          "received": 3000000,
+          "seq": 4
+        }
+      ],
+      "tick_unit": "ns"
+    },
+    "header": {
+      "at_ns": 115000000,
+      "clock": "sim-ns",
+      "end_ms": 90,
+      "group": "table-e",
+      "reader": "desk-b",
+      "session": "lamp",
+      "source": "light",
+      "start_ms": 80,
+      "unit": "lx"
+    },
+    "records": [
+      {
+        "capture": 80,
+        "seq": 0,
+        "value": 420,
+        "visible": 81
+      },
+      {
+        "capture": 81,
+        "seq": 1,
+        "value": 421,
+        "visible": 82
+      },
+      {
+        "capture": 82,
+        "seq": 2,
+        "value": 422,
+        "visible": 83
+      },
+      {
+        "capture": 83,
+        "seq": 3,
+        "value": 423,
+        "visible": 84
+      },
+      {
+        "capture": 84,
+        "seq": 4,
+        "value": 424,
+        "visible": 85
+      },
+      {
+        "capture": 85,
+        "seq": 5,
+        "value": 425,
+        "visible": 86
+      },
+      {
+        "capture": 86,
+        "seq": 6,
+        "value": 426,
+        "visible": null
+      },
+      {
+        "capture": 87,
+        "seq": 7,
+        "value": null,
+        "visible": 88
+      },
+      {
+        "capture": 88,
+        "seq": 8,
+        "value": 428,
+        "visible": 116
+      }
+    ]
+  },
+  "unwitnessed": {
+    "domain": null,
+    "header": {
+      "at_ns": 115000000,
+      "clock": "sim-ns",
+      "end_ms": 90,
+      "group": "table-e",
+      "reader": "desk-b",
+      "session": "lamp",
+      "source": "light",
+      "start_ms": 80,
+      "unit": "lx"
+    },
+    "records": [
+      {
+        "capture": 80,
+        "seq": 0,
+        "value": 420,
+        "visible": 81
+      },
+      {
+        "capture": 81,
+        "seq": 1,
+        "value": 421,
+        "visible": 82
+      },
+      {
+        "capture": 82,
+        "seq": 2,
+        "value": 422,
+        "visible": 83
+      },
+      {
+        "capture": 83,
+        "seq": 3,
+        "value": 423,
+        "visible": 84
+      },
+      {
+        "capture": 84,
+        "seq": 4,
+        "value": 424,
+        "visible": 85
+      },
+      {
+        "capture": 85,
+        "seq": 5,
+        "value": 425,
+        "visible": 86
+      },
+      {
+        "capture": 86,
+        "seq": 6,
+        "value": 426,
+        "visible": null
+      },
+      {
+        "capture": 87,
+        "seq": 7,
+        "value": null,
+        "visible": 88
+      },
+      {
+        "capture": 88,
+        "seq": 8,
+        "value": 428,
+        "visible": 116
+      }
+    ]
+  },
+  "withdrawn": {
+    "domain": {
+      "clock_id": "sim-light",
+      "epoch": 1,
+      "mapping": {
+        "end_tick": 20000000,
+        "known_ns": 115000000,
+        "lower_ns": 100000000,
+        "max_drift_ppm": 0,
+        "origin_tick": 0,
+        "upper_ns": 100000001,
+        "withdrawn_ns": 115000000
+      },
+      "receipts": [
+        {
+          "confirmed_ns": 110000000,
+          "processed": 6000000,
+          "ready": 9000000,
+          "received": 3000000,
+          "seq": 0
+        },
+        {
+          "confirmed_ns": 115000000,
+          "processed": 6000000,
+          "ready": 14999999,
+          "received": 3000000,
+          "seq": 1
+        },
+        {
+          "confirmed_ns": 115000001,
+          "processed": 6000000,
+          "ready": 13999999,
+          "received": 3000000,
+          "seq": 2
+        },
+        {
+          "confirmed_ns": 115000001,
+          "processed": 6000000,
+          "ready": 15000000,
+          "received": 3000000,
+          "seq": 3
+        },
+        {
+          "confirmed_ns": null,
+          "processed": 6000000,
+          "ready": 9000000,
+          "received": 3000000,
+          "seq": 4
+        }
+      ],
+      "tick_unit": "ns"
+    },
+    "header": {
+      "at_ns": 115000000,
+      "clock": "sim-ns",
+      "end_ms": 90,
+      "group": "table-e",
+      "reader": "desk-b",
+      "session": "lamp",
+      "source": "light",
+      "start_ms": 80,
+      "unit": "lx"
+    },
+    "records": [
+      {
+        "capture": 80,
+        "seq": 0,
+        "value": 420,
+        "visible": 81
+      },
+      {
+        "capture": 81,
+        "seq": 1,
+        "value": 421,
+        "visible": 82
+      },
+      {
+        "capture": 82,
+        "seq": 2,
+        "value": 422,
+        "visible": 83
+      },
+      {
+        "capture": 83,
+        "seq": 3,
+        "value": 423,
+        "visible": 84
+      },
+      {
+        "capture": 84,
+        "seq": 4,
+        "value": 424,
+        "visible": 85
+      },
+      {
+        "capture": 85,
+        "seq": 5,
+        "value": 425,
+        "visible": 86
+      },
+      {
+        "capture": 86,
+        "seq": 6,
+        "value": 426,
+        "visible": null
+      },
+      {
+        "capture": 87,
+        "seq": 7,
+        "value": null,
+        "visible": 88
+      },
+      {
+        "capture": 88,
+        "seq": 8,
+        "value": 428,
+        "visible": 116
+      }
+    ]
+  }
+}

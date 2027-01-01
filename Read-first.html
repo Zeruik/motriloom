@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-Hans"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';base-uri 'none';form-action 'none'">
+<title>融训 · 同一份窗口，哪段历史？ / MotriLoom · Which history fits?</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:60rem;padding:clamp(12px,3vw,40px);background:#f5f8fa;color:#102b45;font:17px/1.62 system-ui,sans-serif}
+header{background:#102b45;color:white;padding:clamp(18px,4vw,38px);border-radius:14px}header b{letter-spacing:.1em;color:#38cfa3;font-size:.86rem}
+h1{font-size:clamp(1.6rem,4vw,2.15rem);margin:.45em 0 0}h2{font-size:1.18rem;margin:0 0 .4em}
+p{margin:.4em 0}small,span[lang]{display:block;font-size:.93rem}section{margin:1.1em 0;background:white;border-radius:10px;padding:1.25rem}
+section span[lang],footer{color:#456078}section b{color:#126a59}summary{cursor:pointer;font-weight:650;line-height:2;padding:.3rem 0}
+details{border-top:1px solid #bed0d9;margin-top:.7em}summary:focus-visible{outline:3px solid #985100}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:normal 15px/1.5 system-ui,sans-serif}
+footer{font-size:.88rem}code{overflow-wrap:anywhere}li{margin:.6em 0}aside{border-left:5px solid #38cfa3;padding-left:1rem;margin:1em 0}
+@media print{body{background:white;font-size:11pt}header{background:white;color:#102b45;padding:0}header b{color:#126a59}section{padding:.3rem 0;break-inside:avoid}details{display:none}}
+</style></head><body>
+<header><b>MOTRILOOM　融训　/　KR12</b><h1>同一份窗口，能认出是哪段历史吗？</h1>
+<span lang="en">Can a saved window tell you which history produced it?</span></header>
+<aside>窗口保存了指定读者在截止时刻可以使用的行。窗口没保存完整历史。下面是三份合成练习的复核结果，截止时间用模拟相对纳秒，采集和来源可见时间用毫秒。
+<span lang="en">A window contains eligible rows for one reader at one cutoff. It omits parts of the history. These three synthetic examples use relative simulated cutoffs in ns and capture and visibility in ms.</span></aside>
+<section><h2>A　台灯 / Lamp　·　0 行　·　3 份相符历史</h2>
+<p>读者 desk-b 在 115,000,000 ns 没有可用行。能断定灯没有读数吗？</p>
+<p><b>不能。</b>看第 0 条，在 <code>late</code> 中读者要再过 1 ns 才知道时钟映射，在 <code>withdrawn</code> 中映射恰好被撤回，在 <code>unwitnessed</code> 中没有读者收件记录。三份空窗的每一个字节都相同。</p>
+<span lang="en">Zero eligible rows, three matching histories. For row 0 the clock mapping was learned 1 ns later, withdrawn at the cutoff, or had no reader receipt. Empty alone cannot tell us which.</span>
+<details><summary>查看逐行复核 A / Read report A</summary><pre>融训 KR12 · 合成练习事后复核 / Synthetic retrospective review
+table-e · lamp · light (lx) · desk-b · 115000000 sim-ns
+读者窗口行数 / Eligible rows  0
+逐字节相符的历史 / Matching histories (3)  late, unwitnessed, withdrawn
+真实来源、来源独立性和融训收件时间未知。 / Origin, independence and delivery to MotriLoom remain unknown.
+多份历史相符。请对照每条记录的原因。 / Multiple histories fit. Compare the reasons by row.
+这是合法空窗。仅凭空窗无法断定原因。 / Valid empty window. It alone cannot establish why.
+
+逐行首要原因 / First reason by row · * 全部相符历史 / all matches
+#0  late → 读者尚未获知映射 / Mapping not yet known | unwitnessed → 缺读者收件记录 / No reader receipt | withdrawn → 映射已撤回 / Mapping withdrawn
+    时间证据不同 / Timing differs · 读者收件 / receipt, 处理 / processing, 就绪 / readiness, 收件确认 / confirmation, 映射获知 / mapping knowledge, 证据获知 / evidence knowledge, 撤回记录 / recorded withdrawal
+#1  late → 读者尚未获知映射 / Mapping not yet known | unwitnessed → 缺读者收件记录 / No reader receipt | withdrawn → 映射已撤回 / Mapping withdrawn
+    时间证据不同 / Timing differs · 读者收件 / receipt, 处理 / processing, 就绪 / readiness, 收件确认 / confirmation, 映射获知 / mapping knowledge, 证据获知 / evidence knowledge, 撤回记录 / recorded withdrawal
+#2  late → 读者尚未获知映射 / Mapping not yet known | unwitnessed → 缺读者收件记录 / No reader receipt | withdrawn → 映射已撤回 / Mapping withdrawn
+    时间证据不同 / Timing differs · 读者收件 / receipt, 处理 / processing, 就绪 / readiness, 收件确认 / confirmation, 映射获知 / mapping knowledge, 证据获知 / evidence knowledge, 撤回记录 / recorded withdrawal
+#3  late → 读者尚未获知映射 / Mapping not yet known | unwitnessed → 缺读者收件记录 / No reader receipt | withdrawn → 映射已撤回 / Mapping withdrawn
+    时间证据不同 / Timing differs · 读者收件 / receipt, 处理 / processing, 就绪 / readiness, 收件确认 / confirmation, 映射获知 / mapping knowledge, 证据获知 / evidence knowledge, 撤回记录 / recorded withdrawal
+#4  late,withdrawn → 收件确认时间未知 / No confirmation time | unwitnessed → 缺读者收件记录 / No reader receipt
+    时间证据不同 / Timing differs · 读者收件 / receipt, 处理 / processing, 就绪 / readiness, 映射获知 / mapping knowledge, 撤回记录 / recorded withdrawal
+#5  * → 缺读者收件记录 / No reader receipt
+#6  * → 来源可见时间未知 / Unknown source visibility
+    缺证 / Gap · * → 缺读者收件记录 / No reader receipt
+#7  * → 没有观测值 / Missing value
+    缺证 / Gap · * → 缺读者收件记录 / No reader receipt
+#8  * → 来源在截止后才可见 / Source visible later
+    缺证 / Gap · * → 缺读者收件记录 / No reader receipt
+
+请保留原始记录、交接说明与独立摘要。 / Keep the original records, handoff note and independent digest.
+含事后信息，不能作为训练输入。 / Contains retrospective facts. Do not use as model input.
+Window SHA-256  ce5651db01bbbcc0f4ce9d53eafebc727833b63e1d5353d12d95c0048d30a454</pre></details></section>
+<section><h2>B　台灯 / Lamp　·　2 行　·　4 份相符历史</h2>
+<p><b>读数相同，也不能证明历史相同。</b>同一截止时刻，四个例子都选入 420、421 lx。读者相同、读数相同，却有不同的后续撤回或收件记录。检查第 4、5、6 条时请分开记录“有收件但缺确认时间”“缺收件记录”“来源可见时间未知”。第 6 条还同时缺少收件，软件会把两项分别列出。</p>
+<span lang="en">The same two readings fit four histories. Withdrawal or receipt records differ. Row 4 lacks confirmation time, row 5 lacks a receipt, and row 6 lacks both source visibility and a receipt. Keep these gaps separate.</span>
+<details><summary>查看逐行复核 B / Read report B</summary><pre>融训 KR12 · 合成练习事后复核 / Synthetic retrospective review
+table-e · lamp · light (lx) · desk-b · 115000000 sim-ns
+读者窗口行数 / Eligible rows  2
+逐字节相符的历史 / Matching histories (4)  at, future, later-stamp, pending
+真实来源、来源独立性和融训收件时间未知。 / Origin, independence and delivery to MotriLoom remain unknown.
+多份历史相符。请对照每条记录的原因。 / Multiple histories fit. Compare the reasons by row.
+
+逐行首要原因 / First reason by row · * 全部相符历史 / all matches
+#0  * → 可以入窗 / Supported
+    时间证据不同 / Timing differs · 撤回记录 / recorded withdrawal
+#1  * → 可以入窗 / Supported
+    时间证据不同 / Timing differs · 撤回记录 / recorded withdrawal
+#2  * → 收件确认迟到 / Confirmation late
+    时间证据不同 / Timing differs · 撤回记录 / recorded withdrawal
+#3  * → 就绪区间跨越截止 / Ready interval straddles cutoff
+    时间证据不同 / Timing differs · 撤回记录 / recorded withdrawal
+#4  * → 收件确认时间未知 / No confirmation time
+    时间证据不同 / Timing differs · 撤回记录 / recorded withdrawal
+#5  * → 缺读者收件记录 / No reader receipt
+#6  * → 来源可见时间未知 / Unknown source visibility
+    缺证 / Gap · * → 缺读者收件记录 / No reader receipt
+#7  * → 没有观测值 / Missing value
+    缺证 / Gap · * → 缺读者收件记录 / No reader receipt
+#8  * → 来源在截止后才可见 / Source visible later
+    缺证 / Gap · at,future,pending → 缺读者收件记录 / No reader receipt
+    时间证据不同 / Timing differs · 读者收件 / receipt, 处理 / processing, 就绪 / readiness, 收件确认 / confirmation, 映射获知 / mapping knowledge, 证据获知 / evidence knowledge
+
+请保留原始记录、交接说明与独立摘要。 / Keep the original records, handoff note and independent digest.
+含事后信息，不能作为训练输入。 / Contains retrospective facts. Do not use as model input.
+Window SHA-256  ab8a0c457c89ade7da4030e9bc1a30668260f9c66f5bafd7d3f36110a2b432d8</pre></details></section>
+<section><h2>C　台秤 / Scale　·　0 行　·　1 份相符历史</h2>
+<p>读者为 desk-a，截止 119,999,999 ns，单位为克。该窗口在这套练习里只对应 <code>original-before</code>。<b>练习里唯一，真实来源仍未知。</b>不能用台灯记录填补台秤空窗，不能把读者收到的时间当成融训收到的时间。</p>
+<span lang="en">Only one scale history fits inside this fixture. Provenance remains unverified. The reader's receipt cannot establish delivery to MotriLoom.</span>
+<details><summary>查看逐行复核 C / Read report C</summary><pre>融训 KR12 · 合成练习事后复核 / Synthetic retrospective review
+table-d · switch · mass (g) · desk-a · 119999999 sim-ns
+读者窗口行数 / Eligible rows  0
+逐字节相符的历史 / Matching histories (1)  original-before
+真实来源、来源独立性和融训收件时间未知。 / Origin, independence and delivery to MotriLoom remain unknown.
+只在本练习内唯一。 / Unique only within this exercise.
+这是合法空窗。仅凭空窗无法断定原因。 / Valid empty window. It alone cannot establish why.
+
+逐行首要原因 / First reason by row · * 全部相符历史 / all matches
+#2  * → 读者尚未获知映射 / Mapping not yet known
+
+请保留原始记录、交接说明与独立摘要。 / Keep the original records, handoff note and independent digest.
+含事后信息，不能作为训练输入。 / Contains retrospective facts. Do not use as model input.
+Window SHA-256  001598fe35f9593a91a5ed93c89cdbae3c16419fb4a3e1a37920093893bb7b27</pre></details></section>
+<section><h2>接收资料时怎么做？ / What to check</h2>
+<ol><li>保留原包、窗口和独立交接说明，先查来源、读者、单位和截止时间。<span lang="en">Keep originals and independent notes. Compare source, reader, units and cutoff.</span></li>
+<li>缺少时间时请从原件重新导出。不要补零或把采集时间当成可用时间。<span lang="en">Re-export from the original. Never substitute zero or capture time for unknown availability.</span></li>
+<li>文件的字段结构正确，也可能对应错误的单位或时刻。把照度改成克，或把截止移后 1 ns，复算都会拒绝。<span lang="en">A valid shape can hide a wrong unit or cutoff. Changing lx to g or shifting the cutoff by 1 ns fails replay.</span></li></ol>
+<p>本页可离线阅读。若要复算，请在解压目录中运行 <code>python3 -ISB trace.py B.json</code>。详见 README.md。<span lang="en">Read this page offline. For replay, run the command above from the extracted folder. See README.md.</span></p></section>
+<footer>TechABJ · 公开合成练习 / Public synthetic exercise · 无训练或真实设备数据 / No training or physical device data</footer>
+<details><summary>示例许可 / Example license</summary><pre>MIT License
+
+Copyright (c) 2026 TechABJ &lt;zeruik@qq.com&gt;
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the &quot;Software&quot;), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED &quot;AS IS&quot;, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+</pre></details></body></html>
