@@ -30,7 +30,40 @@ def run(path, *args, refused=False):
     return r.stdout
 
 
+def check_menu():
+    import shutil
+    with tempfile.TemporaryDirectory() as folder:
+        dest = Path(folder) / "双语 lesson"
+        dest.mkdir()
+        for name in ("trace.py", "histories.json", "B.json"):
+            shutil.copyfile(ROOT / name, dest / name)
+
+        def choose(keys, status, expected):
+            result = subprocess.run([sys.executable, "-ISB", "trace.py"], input=keys.encode(),
+                                    cwd=dest, capture_output=True, timeout=10)
+            check(result.returncode == status and expected in result.stdout + result.stderr, repr(keys))
+            print("Menu", repr(keys), status, expected.decode())
+
+        report = dest / "saved-B.json"
+        choose("B\nQ\n", 1, b"Cancelled")
+        choose("B\n4\n", 2, b"[choice]")
+        choose("B\n3\n", 2, b"[input]")
+        choose("B\n1\n", 0, b"Matching histories (4)")
+        check(not report.exists(), "preview only")
+        choose("B\n2\n", 0, b"Saved separately")
+        original = report.read_bytes()
+        check(hashlib.sha256(original).hexdigest() ==
+              "4c75e2fb8ef082fb55a87a394ebc46f142669f7a928f5f4a4a29d1559ace3c0b", "KR12 report")
+        choose("B\n2\n", 2, b"[exists]")
+        check(report.read_bytes() == original, "report retained")
+        report.write_bytes(original[:80])
+        choose("B\n3\n", 2, b"[report]")
+        report.write_bytes(original)
+        choose("B\n3\n", 0, b"replayed report match")
+
+
 def main():
+    check_menu()
     page = (ROOT / "Read-first.html").read_text(encoding="utf-8")
     for name, (rows, histories, digest) in EXPECTED.items():
         window = ROOT / (name + ".json")

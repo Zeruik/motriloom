@@ -104,7 +104,7 @@ Window SHA-256  001598fe35f9593a91a5ed93c89cdbae3c16419fb4a3e1a37920093893bb7b27
 <ol><li>保留原包、窗口和独立交接说明，先查来源、读者、单位和截止时间。<span lang="en">Keep originals and independent notes. Compare source, reader, units and cutoff.</span></li>
 <li>缺少时间时请从原件重新导出。不要补零或把采集时间当成可用时间。<span lang="en">Re-export from the original. Never substitute zero or capture time for unknown availability.</span></li>
 <li>文件的字段结构正确，也可能对应错误的单位或时刻。把照度改成克，或把截止移后 1 ns，复算都会拒绝。<span lang="en">A valid shape can hide a wrong unit or cutoff. Changing lx to g or shifting the cutoff by 1 ns fails replay.</span></li></ol>
-<p>本页可离线阅读。若要复算，请在解压目录中运行 <code>python3 -ISB trace.py B.json</code>。详见 README.md。<span lang="en">Read this page offline. For replay, run the command above from the extracted folder. See README.md.</span></p></section>
+<p>此页可离线阅读。想保存和核对报告？请在解压目录启动下列命令，每次选 B，再依次尝试 1 查看、2 另存、3 重开核对。详细说明与回退见 README.md。<span lang="en">Read offline. To replay, start in the extracted folder. Choose B each time and try 1 to read, 2 to save, then 3 to verify on restart. See README.md for recovery.</span></p><p>Linux · <code>python3 -ISB trace.py</code><br>Windows · <code>py -3.12 -ISB trace.py</code>（未实测 / untested）</p></section>
 <footer>TechABJ · 公开合成练习 / Public synthetic exercise · 无训练或真实设备数据 / No training or physical device data</footer>
 <details><summary>示例许可 / Example license</summary><pre>MIT License
 

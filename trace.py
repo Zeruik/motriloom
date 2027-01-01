@@ -1,5 +1,7 @@
 """MotriLoom KR12 · TechABJ · MIT. Replay only the bundled synthetic histories."""
 import argparse
+import os
+import tempfile
 from collections import defaultdict
 from hashlib import sha256
 import json
@@ -105,13 +107,18 @@ def project(case):
     return encode(view), facts
 
 
+class HistoryError(ValueError):
+    pass
+
+
 def review(raw):
     source = Path(__file__).with_name("histories.json")
-    if source.is_symlink() or not source.is_file() or source.stat().st_size > 65536:
-        raise ValueError
-    data = source.read_bytes()
+    try:
+        data = read_local(source, 65536)
+    except (ValueError, OSError) as exc:
+        raise HistoryError from exc
     if sha256(data).hexdigest() != HISTORIES_SHA256:
-        raise ValueError
+        raise HistoryError
     histories = {}
     for name, case in sorted(json.loads(data).items()):
         window, facts = project(case)
@@ -173,22 +180,124 @@ def text(report, terms):
     return "\n".join(lines) + "\n"
 
 
+def read_local(path, limit):
+    if path.is_symlink() or not path.is_file():
+        raise ValueError
+    with path.open("rb") as f:
+        data = f.read(limit + 1)
+    if len(data) > limit:
+        raise ValueError
+    return data
+
+
+def refuse(code, message):
+    sys.stderr.buffer.write(f"拒绝 / REFUSED [{code}] {message}\n".encode("utf-8"))
+    return 2
+
+
+def save_new(dest, data):
+    # Only the final link exposes the completed file. Never replace an existing name.
+    handle = tempfile.NamedTemporaryFile(dir=dest.parent, prefix=".kr14-", suffix=".partial",
+                                         delete=False)
+    temp = Path(handle.name)
+    try:
+        with handle as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        os.link(temp, dest)
+    finally:
+        temp.unlink(missing_ok=True)
+
+
+# These pins bind the classroom choices to the original published windows only.
+LESSON = {'A': 'ce5651db01bbbcc0f4ce9d53eafebc727833b63e1d5353d12d95c0048d30a454', 'B': 'ab8a0c457c89ade7da4030e9bc1a30668260f9c66f5bafd7d3f36110a2b432d8', 'C': '001598fe35f9593a91a5ed93c89cdbae3c16419fb4a3e1a37920093893bb7b27'}
+
+
+def menu():
+    directory = Path(__file__).resolve().parent
+    print("融训 · 合成窗口 / Synthetic windows · Q 退出 / Quit")
+    try:
+        key = input("A 台灯空窗 / Empty lamp   B 台灯 / Lamp   C 台秤 / Scale [A/B/C] > ").strip().upper()
+        if key == "Q":
+            return None
+        if key not in LESSON:
+            raise ValueError
+        action = input("1 查看 / Read   2 另存 / Save new   3 核对 / Verify [1/2/3] > ").strip().upper()
+        if action == "Q":
+            return None
+        if action not in ("1", "2", "3"):
+            raise ValueError
+    except (EOFError, KeyboardInterrupt):
+        return None
+    args = [str(directory / (key + ".json")), "--expect-window", LESSON[key]]
+    if action != "1":
+        name = "saved-" + key + ".json"
+        print("练习目录 / Lesson folder · " + name, flush=True)
+        args.extend(["--save-report" if action == "2" else "--verify-report", str(directory / name)])
+    return args
+
+
 def main():
     parser = argparse.ArgumentParser(description="合成窗口复核 / Replay a saved synthetic window",
                                      allow_abbrev=False)
     parser.add_argument("window", type=Path, help="A.json, B.json, C.json")
     parser.add_argument("--json", action="store_true", help="输出 JSON / Emit JSON")
-    args = parser.parse_args()
-    path = args.window
+    parser.add_argument("--expect-window", action="append", metavar="SHA256",
+                        help="另行保留的窗口摘要 / Independently retained window digest")
+    parser.add_argument("--verify-report", action="append", type=Path, metavar="FILE",
+                        help="核对原始 JSON 报告 / Verify the original JSON report")
+    parser.add_argument("--save-report", type=Path, action="append", metavar="NEW.json",
+                        help="保存新报告，不覆盖 / Save a new report without replacing files")
+    argv = sys.argv[1:]
+    if not argv:
+        try:
+            argv = menu()
+        except ValueError:
+            return refuse("choice", "请重新运行并选择菜单中的一项 / Restart and select a listed choice")
+        if argv is None:
+            print("已取消 / Cancelled")
+            return 1
+    args = parser.parse_args(argv)
+    if args.save_report and (len(args.save_report) != 1 or not args.expect_window
+                             or args.verify_report or args.json
+                             or args.save_report[0].suffix.lower() != ".json"):
+        return refuse("options", "请指定独立窗口摘要和一个新 JSON 文件名 / Use a separate window digest and one new JSON filename")
+    if args.verify_report and (not args.expect_window or len(args.verify_report) != 1):
+        return refuse("pair", "须提供一个报告和独立窗口摘要 / Supply one report and a separate window digest")
     try:
-        if path.is_symlink() or not path.is_file() or path.stat().st_size > 16384:
-            raise ValueError
-        with path.open("rb") as inp:
-            report = review(inp.read(16385))
+        raw = read_local(args.window, 16384)
+    except (ValueError, OSError):
+        return refuse("input", "请选择原始窗口 / Choose an original window")
+    digest = sha256(raw).hexdigest()
+    if args.expect_window and args.expect_window != [digest]:
+        return refuse("window", "窗口摘要不符或重复指定，请检查交接记录 / Check the handoff digest and specify it once")
+    try:
+        report = review(raw)
+    except HistoryError:
+        return refuse("history", "历史文件缺失或摘要不符，请恢复完整原件再核对 / Restore the complete pinned histories file")
     except (ValueError, OSError, KeyError, TypeError):
-        print("拒绝 / REFUSED · 请重新解压练习，选择原始 A、B 或 C 窗口。"
-              " Extract again and select an unchanged A, B or C window.", file=sys.stderr)
-        return 2
+        return refuse("replay", "请核对窗口和练习原件 / Check window and exercise files")
+    if args.save_report:
+        try:
+            save_new(args.save_report[0], encode(report))
+        except FileExistsError:
+            return refuse("exists", "已有文件保留，请用 3 核对或换新目录 / File kept. Verify with 3 or use a fresh folder")
+        except OSError:
+            return refuse("save", "未确认保存，请检查空间和硬链接支持，若有成品先复核 / Save unconfirmed. Check space and hard links, verify any final file")
+        sys.stderr.buffer.write("已另存，来源仍未知 / Saved separately. Origin unknown\n".encode("utf-8"))
+        return 0
+    if args.verify_report:
+        try:
+            saved = read_local(args.verify_report[0], 32768)
+        except (ValueError, OSError):
+            return refuse("input", "无法读取报告 / Cannot read report")
+        if saved != encode(report):
+            return refuse("report", "报告与复算字节不同，请检查版本、内容和换行 / Check report version, content and line endings")
+    if args.expect_window:
+        status = ("窗口摘要与报告复算均相符 / Window digest and replayed report match"
+                  if args.verify_report else "窗口摘要相符 / Window digest matches")
+        sys.stderr.buffer.write((status + " · 来源仍未知 / Origin remains unknown\n").encode("utf-8"))
     sys.stdout.buffer.write(encode(report) if args.json else text(report, WHY).encode("utf-8"))
     return 0
 
