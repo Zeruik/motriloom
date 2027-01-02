@@ -1,0 +1,29 @@
+name: Offline lesson checks
+on:
+  push:
+    branches: [lesson-handoff]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lesson:
+    if: github.repository == 'Zeruik/motriloom' && github.event.repository.private == false && github.ref == 'refs/heads/lesson-handoff'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 6
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+        python: ['3.12', '3.13']
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Check installed x64 interpreter, lesson and original bytes
+        shell: bash
+        run: python -ISB .github/lesson_ci.py ${{ matrix.python }}

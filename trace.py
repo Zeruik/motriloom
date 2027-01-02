@@ -215,6 +215,9 @@ LESSON = {'A': 'ce5651db01bbbcc0f4ce9d53eafebc727833b63e1d5353d12d95c0048d30a454
 
 
 def menu():
+    # Match the UTF-8 reports when prompts are redirected through legacy pipes.
+    if not sys.stdout.isatty():
+        sys.stdout.reconfigure(encoding="utf-8")
     directory = Path(__file__).resolve().parent
     print("融训 · 合成窗口 / Synthetic windows · Q 退出 / Quit")
     try:
