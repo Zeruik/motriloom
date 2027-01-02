@@ -2,6 +2,14 @@
 
 [下载 Starter / Get Starter](https://github.com/Zeruik/motriloom/releases/download/v0.1.14/MotriLoom-Starter-0.1.14.zip) · 解压打开 START.html。卸载请用同版外层 Setup。 / Extract and open START.html. Keep this kit to remove its own copies.
 
+**独立练习 · 同一份窗口能对应几段历史？ / Standalone lesson · How many histories fit one window?**
+
+[双语指南 / Guide](https://github.com/Zeruik/motriloom/blob/39bb7e8e91da95669fc7731640b95f4f66db8bea/README.md) · [练习源码 ZIP / Lesson ZIP](https://codeload.github.com/Zeruik/motriloom/zip/39bb7e8e91da95669fc7731640b95f4f66db8bea) · [Windows/Linux 教学检查 / Lesson CI](https://github.com/Zeruik/motriloom/actions/runs/53260845003)
+
+解压后打开 `Read-first.html`，无需安装。复算合成样例只需已安装的 Python 3.12 或 3.13。练习不包含桌面软件或训练工具，CI 仅验证练习命令行。
+
+Extract and open `Read-first.html` without installing anything. Replay the synthetic examples with Python 3.12 or 3.13 alone. The lesson includes no desktop app or training tools. CI covers only the lesson CLI.
+
 ## 0.1.14 · 托盘练习 / First lesson
 
 需要已有受维护的 Python 3.12、Tk，Windows 另需 Python 启动器。先用 Check 检查 Starter，再用 Setup 安装独立副本。保留旧版，项目放在程序外。无需训练组件。若缺少依赖，请维护者查看 Prepare.html 或 Core 的 CPU-LINKS.md。请勿自行安装来源不明的运行库。
