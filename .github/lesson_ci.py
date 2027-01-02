@@ -11,7 +11,10 @@ ROOT = Path(__file__).resolve().parents[1]
 BASE = "75077b4754d2a52b560243a863a92039c672bf64"
 OLD_SUMS = "6e57af0641f1ba727683bc8322d0ea4e6d59e4a3ecdbf667cdd37c84d0ca8e1c"
 OLD_TRACE = "6b8d3eb50df663e7809ea2cc16c8d6d2d37fb49eaa92d09d4693e2dd2eabd5ac"
-NEW_SUMS = "2cedd912434ad77153d16e23f737ace38d16be7ec7cbee6361f3f3e2e73786e1"
+# Reconstruct 805c995 first (README only), then 75077b4 (trace only).
+CI_SUMS = "2cedd912434ad77153d16e23f737ace38d16be7ec7cbee6361f3f3e2e73786e1"
+CI_README = "ed7043c80a5ab9e9e9998070ce6de0dae8a8b29ede9fd1f46303461d04873755"
+NEW_SUMS = "130f283f743ad23e62ee07509b4becf454962dabd4aede7e3ab2b736dcce8ecf"
 CI_FILES = {".github/lesson_ci.py", ".github/workflows/lesson.yml"}
 
 
@@ -28,8 +31,11 @@ def verify():
     manifest = (ROOT / "SHA256SUMS").read_bytes()
     require(hashlib.sha256(manifest).hexdigest() == NEW_SUMS, "Changed lesson manifest")
     entries = dict(line.split("  ")[::-1] for line in manifest.decode().splitlines())
-    original = manifest.replace((entries["trace.py"] + "  trace.py").encode(),
-                                (OLD_TRACE + "  trace.py").encode())
+    previous = manifest.replace((entries["README.md"] + "  README.md").encode(),
+                                (CI_README + "  README.md").encode(), 1)
+    require(hashlib.sha256(previous).hexdigest() == CI_SUMS, "Unexpected change from 805c995")
+    original = previous.replace((entries["trace.py"] + "  trace.py").encode(),
+                                (OLD_TRACE + "  trace.py").encode(), 1)
     require(hashlib.sha256(original).hexdigest() == OLD_SUMS, "Unexpected change from " + BASE)
     paths = set(git("ls-files", "-z").rstrip("\0").split("\0"))
     require(paths == set(entries) | {"SHA256SUMS"} | CI_FILES, "Unexpected tracked files")

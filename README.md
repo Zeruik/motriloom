@@ -58,9 +58,22 @@ The reader verifies histories.json against its embedded digest, rebuilds views f
 
 ## 使用范围 / Scope
 
-这是独立教学材料。仅支持随附的三个固定窗口。事后报告包含后来获知的事实，不得作训练输入。不能据此证明来源独立性、实际交付或模型性能。未包含桌面应用、通用 Kinet 导入器、训练环境或真实观测。已验证 Linux x86-64、CPython 3.12.16 / 3.13.5 命令行。其他平台与浏览器交互未实测。
+这是独立教学材料。仅支持随附的三个固定窗口。事后报告包含后来获知的事实，不得作训练输入。不能据此证明来源独立性、实际交付或模型性能。未包含桌面应用、通用 Kinet 导入器、训练环境或真实观测。
 
-Standalone teaching material for these three fixed windows only. Reports include later knowledge. Keep them out of model inputs. Matching cannot prove origin, source independence, actual delivery or model performance. No desktop application, general Kinet importer, training environment or physical measurements are included. CLI tested on Linux x86-64 with CPython 3.12.16 / 3.13.5. Other platforms and interactive browser use remain unverified.
+Standalone teaching material for these three fixed windows only. Reports include later knowledge. Keep them out of model inputs. Matching cannot prove origin, source independence, actual delivery or model performance. No desktop application, general Kinet importer, training environment or physical measurements are included.
+
+### 历史验证 / Historical checks
+
+[提交 805c995 / Commit 805c995](https://github.com/Zeruik/motriloom/commit/805c99587c5a77861b03d423ecce3b41512c49a5) · [GitHub Actions #53257914736](https://github.com/Zeruik/motriloom/actions/runs/53257914736)
+
+| x64 平台 / Platform | 通过的 CPython 版本 / Passed |
+|---|---|
+| Ubuntu | 3.12.3, 3.13.18 |
+| Windows | 3.12.10, 3.13.17 |
+
+该提交的四组命令行测试均通过，覆盖 A/B/C、菜单保存与重开、错误拒绝、重定向 UTF-8 输出及测试前后原件校验。未验证 Windows 启动器、人工双击、浏览器交互、ARM 或模型训练。
+
+All four CLI jobs at that commit passed. They checked A/B/C, menu save and reopen, rejection cases, redirected UTF-8 output and file integrity before and after testing. The Windows launcher, manual double-clicks, browser interaction, ARM and model training were outside the test scope.
 
 文件许可与来源见 [NOTICE.md](NOTICE.md)。解压后可用 `sha256sum -c SHA256SUMS` 校验各文件。请从可信的固定提交取得清单。  
 See [NOTICE.md](NOTICE.md) for licenses and provenance. Use `sha256sum -c SHA256SUMS` after extraction. Get the manifest from a trusted fixed commit. Individual file hashes do not apply to the ZIP itself.
